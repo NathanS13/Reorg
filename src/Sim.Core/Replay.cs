@@ -171,7 +171,7 @@ public sealed class ReplayWriter : IDisposable
                 else throw new InvalidDataException("unknown replay record " + rec);
             }
         }
-        catch (EndOfDataException)
+        catch (InvalidDataException e) when (EndOfData.Is(e))
         {
             rep.Truncated = true; // the record being written when the process stopped is dropped
         }

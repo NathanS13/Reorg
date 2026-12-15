@@ -165,7 +165,8 @@ public class MessageTests
             {
                 byte[] part = new byte[len];
                 Array.Copy(whole, part, len);
-                Assert.Throws<EndOfDataException>(() => NetMessage.Decode(part));
+                var ex = Assert.Throws<InvalidDataException>(() => NetMessage.Decode(part));
+                Assert.True(EndOfData.Is(ex), "a prefix of " + len + " bytes should read as truncated, got: " + ex.Message);
             }
         }
     }

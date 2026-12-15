@@ -84,13 +84,26 @@ public sealed class Fnv1a64Sink : CanonSink
     }
 }
 
-/// <summary>Thrown when a read runs past the end of the data. A truncated file or packet, as opposed to a corrupt one.</summary>
-public sealed class EndOfDataException : InvalidDataException
+/// <summary>
+/// A read that ran past the end of the data: a truncated file or packet, as opposed to a corrupt one.
+/// It is thrown as an <see cref="InvalidDataException"/> (that type is sealed, so it cannot be subclassed) carrying a marker;
+/// <see cref="Is"/> tells a truncation apart from other invalid data.
+/// </summary>
+public static class EndOfData
 {
-    public EndOfDataException() : base("Unexpected end of canonical data") { }
+    private const string Marker = "syndicate.end-of-data";
+
+    public static InvalidDataException Create()
+    {
+        var e = new InvalidDataException("Unexpected end of canonical data");
+        e.Data[Marker] = true;
+        return e;
+    }
+
+    public static bool Is(Exception e) => e.Data.Contains(Marker);
 }
 
-/// <summary>Reads the canonical format. Reading past the end throws <see cref="EndOfDataException"/>.</summary>
+/// <summary>Reads the canonical format. Reading past the end throws an <see cref="InvalidDataException"/> for which <see cref="EndOfData.Is"/> is true.</summary>
 public sealed class CanonReader
 {
     private readonly byte[] _data;
@@ -109,7 +122,7 @@ public sealed class CanonReader
 
     private void Need(int n)
     {
-        if (n > _end - _pos) throw new EndOfDataException();
+        if (n > _end - _pos) throw EndOfData.Create();
     }
 
     public byte ReadU8() { Need(1); return _data[_pos++]; }
