@@ -1,14 +1,18 @@
 {
   "items": [
-    { "id": "raw_material", "stack": 50 },
-    { "id": "product", "stack": 50 }
+    { "id": "raw_material" },
+    { "id": "product" }
   ],
   "buildings": [
-    { "id": "processor", "size": [2, 2], "inputPort": [0, 0], "outputPort": [1, 1] }
+    { "id": "belt",      "size": [1, 1], "rotatable": true, "kind": "belt" },
+    { "id": "source",    "size": [1, 1], "rotatable": true, "kind": "source", "param": 16 },
+    { "id": "sink",      "size": [1, 1], "rotatable": true, "kind": "sink" },
+    { "id": "splitter",  "size": [1, 2], "rotatable": true, "kind": "splitter" },
+    { "id": "processor", "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "process_basic" }
   ],
   "recipes": [
     { "id": "process_basic", "machine": "processor",
-      "inputs": [ { "item": "raw_material", "count": 2 } ],
+      "inputs":  [ { "item": "raw_material", "count": 2 } ],
       "outputs": [ { "item": "product", "count": 1 } ],
       "ticks": 120 }
   ]

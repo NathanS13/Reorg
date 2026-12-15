@@ -1,0 +1,109 @@
+using System;
+using System.IO;
+using Syndicate.Content;
+using Syndicate.Sim;
+using Xunit;
+
+namespace Syndicate.Sim.Tests;
+
+public class ContentTests
+{
+    private static string ShippedPath => Path.Combine(AppContext.BaseDirectory, "data", "content.json");
+
+    private static string Mini(int ticks = 120, string machine = "processor", string extraItem = "") => @"{
+      ""items"": [ { ""id"": ""raw_material"" }, { ""id"": ""product"" }" + extraItem + @" ],
+      ""buildings"": [
+        { ""id"": ""processor"", ""size"": [2, 2], ""kind"": ""processor"", ""recipe"": ""make"" }
+      ],
+      ""recipes"": [
+        { ""id"": ""make"", ""machine"": """ + machine + @""",
+          ""inputs"": [ { ""item"": ""raw_material"", ""count"": 2 } ],
+          ""outputs"": [ { ""item"": ""product"", ""count"": 1 } ],
+          ""ticks"": " + ticks + @" }
+      ]
+    }";
+
+    [Fact]
+    public void ShippedFileLoadsWithTheIdsTheClientAndTestsExpect()
+    {
+        var c = ContentLoader.LoadFile(ShippedPath);
+        Assert.Equal(1, c.BuildingId("belt"));
+        Assert.Equal(2, c.BuildingId("source"));
+        Assert.Equal(3, c.BuildingId("sink"));
+        Assert.Equal(4, c.BuildingId("splitter"));
+        Assert.Equal(5, c.BuildingId("processor"));
+        Assert.Equal(1, c.RecipeId("process_basic"));
+
+        var p = c.Buildings[5];
+        Assert.Equal(BuildingKind.Processor, p.Kind);
+        Assert.Equal(2, p.Width); Assert.Equal(2, p.Height);
+        Assert.Equal(1, p.Param); // default recipe
+        Assert.Equal(16, c.Buildings[2].Param); // source period
+        Assert.Equal(1, c.Buildings[4].Width); Assert.Equal(2, c.Buildings[4].Height);
+
+        var r = c.Recipes[1];
+        Assert.Equal(120, r.Ticks);
+        Assert.Equal(2, r.InputCount); Assert.Equal(Item.Raw, r.InputItem);
+        Assert.Equal(1, r.OutputCount); Assert.Equal(Item.Product, r.OutputItem);
+        Assert.Equal(5, r.Machine);
+    }
+
+    [Fact]
+    public void HashIgnoresFormattingCommentsAndKeyOrder()
+    {
+        string reordered = @"{ // comment
+          ""recipes"": [ { ""ticks"": 120, ""outputs"": [ { ""count"": 1, ""item"": ""product"" } ],
+                           ""inputs"": [ { ""count"": 2, ""item"": ""raw_material"" } ], ""machine"": ""processor"", ""id"": ""make"" } ],
+          ""buildings"": [ { ""recipe"": ""make"", ""kind"": ""processor"", ""size"": [2,2], ""id"": ""processor"" } ],
+          ""items"": [ {""id"":""raw_material""},{""id"":""product""} ] }";
+        Assert.Equal(ContentLoader.Parse(Mini()).Hash, ContentLoader.Parse(reordered).Hash);
+    }
+
+    [Fact]
+    public void HashChangesWhenTheDataChanges()
+    {
+        Assert.NotEqual(ContentLoader.Parse(Mini(120)).Hash, ContentLoader.Parse(Mini(121)).Hash);
+        Assert.NotEqual(ContentLoader.Parse(Mini()).Hash, ContentLoader.Parse(Mini(extraItem: ", { \"id\": \"extra\" }")).Hash);
+    }
+
+    [Fact]
+    public void LoadingTwiceGivesTheSameHash()
+    {
+        Assert.Equal(ContentLoader.LoadFile(ShippedPath).Hash, ContentLoader.LoadFile(ShippedPath).Hash);
+    }
+
+    [Fact]
+    public void BadDataFailsWithAMessageThatNamesTheProblem()
+    {
+        var e1 = Assert.Throws<ContentException>(() => ContentLoader.Parse(Mini(machine: "nothing")));
+        Assert.Contains("unknown machine 'nothing'", e1.Message);
+
+        var e2 = Assert.Throws<ContentException>(() => ContentLoader.Parse(Mini(ticks: 0)));
+        Assert.Contains("ticks", e2.Message);
+
+        var e3 = Assert.Throws<ContentException>(() => ContentLoader.Parse(Mini(extraItem: ", { \"id\": \"product\" }")));
+        Assert.Contains("duplicate item", e3.Message);
+
+        var e4 = Assert.Throws<ContentException>(() => ContentLoader.Parse("{ \"items\": [] }"));
+        Assert.Contains("raw_material", e4.Message);
+
+        var e5 = Assert.Throws<ContentException>(() => ContentLoader.Parse("not json"));
+        Assert.Contains("invalid JSON", e5.Message);
+    }
+
+    [Fact]
+    public void AFactoryBuiltFromLoadedContentRuns()
+    {
+        var c = ContentLoader.LoadFile(ShippedPath);
+        var w = c.CreateWorld(1, 1, 7);
+        uint seq = 0;
+        w.Step(new[] { new Command(w.Tick, World.ServerPlayer, ++seq, CommandType.PlayerJoin, 0) });
+        void Put(string name, int x, int y) => w.Step(new[] { Command.Place(w.Tick, 0, ++seq, c.BuildingId(name), x, y, 0) });
+        Put("source", 2, 5); Put("processor", 3, 5);
+        for (int x = 5; x <= 9; x++) Put("belt", x, 5);
+        Put("sink", 10, 5);
+        Assert.Equal(0u, w.DroppedCommands);
+        for (int t = 0; t < 3000; t++) w.Step(default);
+        Assert.True(w.Entities.GetA(w.EntityAt(10, 5)) > 5);
+    }
+}

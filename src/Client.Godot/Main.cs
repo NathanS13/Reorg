@@ -8,7 +8,7 @@ namespace Syndicate.Client;
 /// M0 step 5: offline viewer. No network. Mouse and keyboard become commands in a local queue; a fixed 60 Hz accumulator
 /// steps the simulation; drawing only reads world state. Placeholder art: coloured squares and arrows.
 ///
-/// Controls: 1 belt, 2 source, 3 sink, 4 splitter, 5 eraser. R rotates the ghost. T rotates the building under the cursor.
+/// Controls: 1 belt, 2 source, 3 sink, 4 splitter, 5 processor, 6 eraser. R rotates the ghost. T rotates the building under the cursor.
 /// Left click or drag places. Right click removes. Middle drag or WASD pans. Mouse wheel zooms. Space pauses.
 /// </summary>
 public partial class Main : Node2D
@@ -17,7 +17,7 @@ public partial class Main : Node2D
     private const double TickSeconds = 1.0 / 60.0;
     private const int MaxStepsPerFrame = 5;
 
-    private enum BuildTool { Belt, Source, Sink, Splitter, Erase }
+    private enum BuildTool { Belt, Source, Sink, Splitter, Processor, Erase }
 
     private World _world;
     private readonly List<Command> _pending = new();
@@ -35,7 +35,7 @@ public partial class Main : Node2D
 
     public override void _Ready()
     {
-        _world = new World(2, 2, 2024, Defs.All());
+        _world = new World(2, 2, 2024, Defs.All(), Defs.Recipes());
         _world.Step(new[] { new Command(_world.Tick, World.ServerPlayer, ++_seq, CommandType.PlayerJoin, 0) });
 
         _cam = new Camera2D { Position = new Vector2(12 * Tile, 9 * Tile) };
@@ -68,6 +68,12 @@ public partial class Main : Node2D
         for (int x = 7; x <= 10; x++) { PlaceLater(Defs.Belt, x, 13, 0); PlaceLater(Defs.Belt, x, 14, 0); }
         PlaceLater(Defs.Sink, 11, 13, 0);
         PlaceLater(Defs.Sink, 11, 14, 0);
+
+        // source -> processor (2x2) -> belts -> sink. Output leaves from the processor's facing edge.
+        PlaceLater(Defs.Source, 2, 20, 0);
+        PlaceLater(Defs.Processor, 3, 20, 0);
+        for (int x = 5; x <= 10; x++) PlaceLater(Defs.Belt, x, 20, 0);
+        PlaceLater(Defs.Sink, 11, 20, 0);
     }
 
     private void PlaceLater(ushort type, int x, int y, int rot) => _pending.Add(Command.Place(_world.Tick, 0, ++_seq, type, x, y, rot));
@@ -110,17 +116,25 @@ public partial class Main : Node2D
 
     private void UpdateHud()
     {
-        int delivered = 0;
+        int delivered = 0, working = 0, starved = 0, blocked = 0;
         for (int e = 0; e < _world.Entities.HighWater; e++)
         {
             if (!_world.Entities.IsAlive(e)) continue;
             _world.TryGetDef(_world.Entities.TypeOf(e), out var def);
             if (def.Kind == BuildingKind.Sink) delivered += _world.Entities.GetA(e);
+            else if (def.Kind == BuildingKind.Processor)
+            {
+                var st = _world.GetMachineStatus(e);
+                if (st == MachineStatus.Working) working++;
+                else if (st == MachineStatus.StarvedInput) starved++;
+                else if (st == MachineStatus.BlockedOutput) blocked++;
+            }
         }
         _hud.Text =
             $"tick {_world.Tick}{(_paused ? "  (paused)" : "")}   hash {_hashText}\n" +
             $"emitted {_world.TotalEmitted}   on belts {_world.CountItems()}   delivered {delivered}   dropped cmds {_world.DroppedCommands}\n" +
-            $"tool: {_tool}  rot: {_rot}     [1 belt  2 source  3 sink  4 splitter  5 erase]  [R rotate ghost  T rotate under cursor  space pause]\n" +
+            $"machines: working {working}  starved {starved}  blocked {blocked}\n" +
+            $"tool: {_tool}  rot: {_rot}     [1 belt  2 source  3 sink  4 splitter  5 processor  6 erase]  [R rotate ghost  T rotate under cursor  space pause]\n" +
             "[left click/drag place  right click remove  middle drag or WASD pan  wheel zoom]";
     }
 
@@ -142,7 +156,8 @@ public partial class Main : Node2D
                 case Key.Key2: _tool = BuildTool.Source; break;
                 case Key.Key3: _tool = BuildTool.Sink; break;
                 case Key.Key4: _tool = BuildTool.Splitter; break;
-                case Key.Key5: _tool = BuildTool.Erase; break;
+                case Key.Key5: _tool = BuildTool.Processor; break;
+                case Key.Key6: _tool = BuildTool.Erase; break;
                 case Key.R: _rot = (_rot + 1) & 3; break;
                 case Key.Space: _paused = !_paused; break;
                 case Key.T:
@@ -184,9 +199,15 @@ public partial class Main : Node2D
         if (tx == _lastDragX && ty == _lastDragY) return;
         _lastDragX = tx; _lastDragY = ty;
         if (_tool == BuildTool.Erase) { RemoveAtMouse(); return; }
-        ushort type = _tool switch { BuildTool.Belt => Defs.Belt, BuildTool.Source => Defs.Source, BuildTool.Sink => Defs.Sink, _ => Defs.Splitter };
+        ushort type = ToolType();
         _pending.Add(Command.Place(_world.Tick, 0, ++_seq, type, tx, ty, _rot));
     }
+
+    private ushort ToolType() => _tool switch
+    {
+        BuildTool.Belt => Defs.Belt, BuildTool.Source => Defs.Source, BuildTool.Sink => Defs.Sink,
+        BuildTool.Processor => Defs.Processor, _ => Defs.Splitter,
+    };
 
     private void RemoveAtMouse()
     {
@@ -252,6 +273,9 @@ public partial class Main : Node2D
                     DrawRect(new Rect2(x * Tile + 2, y * Tile + 2, Tile - 4, Tile - 4), new Color(0.65f, 0.22f, 0.22f));
                     DrawString(ThemeDB.FallbackFont, new Vector2(x * Tile + 3, y * Tile + 21), _world.Entities.GetA(e).ToString(), HorizontalAlignment.Left, Tile - 4, 11, Colors.White);
                     break;
+                case BuildingKind.Processor:
+                    DrawProcessor(e, def, x, y, rot);
+                    break;
             }
         }
 
@@ -270,7 +294,7 @@ public partial class Main : Node2D
         var (mx, my) = MouseTile();
         if (_tool != BuildTool.Erase && _world.InBounds(mx, my))
         {
-            ushort type = _tool switch { BuildTool.Belt => Defs.Belt, BuildTool.Source => Defs.Source, BuildTool.Sink => Defs.Sink, _ => Defs.Splitter };
+            ushort type = ToolType();
             _world.TryGetDef(type, out var gdef);
             World.Footprint(gdef, _rot, out int gw, out int gh);
             bool ok = _world.CanPlace(type, mx, my, _rot);
@@ -278,6 +302,37 @@ public partial class Main : Node2D
             DrawRect(new Rect2(mx * Tile, my * Tile, gw * Tile, gh * Tile), gc);
             DrawArrow(new Vector2(mx * Tile + gw * Tile / 2f, my * Tile + gh * Tile / 2f), _rot, Colors.White);
         }
+    }
+
+    private void DrawProcessor(int e, BuildingDef def, int x, int y, int rot)
+    {
+        World.Footprint(def, rot, out int w, out int h);
+        Color body = _world.GetMachineStatus(e) switch
+        {
+            MachineStatus.Working => new Color(0.25f, 0.55f, 0.3f),
+            MachineStatus.StarvedInput => new Color(0.55f, 0.5f, 0.2f),
+            MachineStatus.BlockedOutput => new Color(0.6f, 0.25f, 0.2f),
+            _ => new Color(0.3f, 0.3f, 0.35f),
+        };
+        DrawRect(new Rect2(x * Tile + 2, y * Tile + 2, w * Tile - 4, h * Tile - 4), body);
+        DrawRect(new Rect2(x * Tile + 2, y * Tile + 2, w * Tile - 4, h * Tile - 4), new Color(0.85f, 0.9f, 0.85f), false, 2);
+
+        _world.TryGetRecipe(_world.MachineRecipe(e), out var rec);
+        float frac = rec.Ticks > 0 ? (float)_world.MachineProgress(e) / rec.Ticks : 0f;
+        DrawRect(new Rect2(x * Tile + 6, (y + h) * Tile - 12, (w * Tile - 12) * frac, 5), new Color(0.9f, 0.95f, 0.7f));
+        DrawString(ThemeDB.FallbackFont, new Vector2(x * Tile + 6, y * Tile + 18), $"{_world.MachineInput(e)} > {_world.MachineOutput(e)}",
+            HorizontalAlignment.Left, w * Tile - 8, 12, Colors.White);
+
+        // output marker on the seam where product leaves (first tile along the facing edge)
+        int ox, oy;
+        switch (rot)
+        {
+            case 0: ox = x + w; oy = y; break;
+            case 1: ox = x; oy = y + h; break;
+            case 2: ox = x - 1; oy = y; break;
+            default: ox = x; oy = y - 1; break;
+        }
+        DrawArrow(new Vector2(ox * Tile + Tile / 2f, oy * Tile + Tile / 2f) - Dir[rot] * (Tile / 2f), rot, new Color(1f, 0.9f, 0.5f));
     }
 
     private void DrawBeltTile(int x, int y, int rot, Color body, float t)
@@ -305,7 +360,8 @@ public partial class Main : Node2D
                 float s = slot;
                 if (_world.ItemMoved(x, y, lane, slot)) s -= 1f - t;      // slide in from the previous slot
                 Vector2 pos = center + d * (((s + 0.5f) / World.SlotsPerLane - 0.5f) * Tile) + p * ((lane == 0 ? -0.22f : 0.22f) * Tile);
-                DrawRect(new Rect2(pos - new Vector2(4, 4), new Vector2(8, 8)), Variant[Item.VariantOf(item) & 3]);
+                DrawRect(new Rect2(pos - new Vector2(4, 4), new Vector2(8, 8)),
+                    Item.TypeOf(item) == Item.Product ? new Color(1f, 0.92f, 0.45f) : Variant[Item.VariantOf(item) & 3]);
             }
     }
 }

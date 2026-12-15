@@ -3,5 +3,8 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>Syndicate.Tools</RootNamespace>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../Sim.Core/Sim.Core.csproj" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Sim.Core/Sim.Core.csproj" />
+    <ProjectReference Include="../Sim.Content/Sim.Content.csproj" />
+  </ItemGroup>
 </Project>

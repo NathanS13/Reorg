@@ -97,10 +97,10 @@ public sealed partial class World
             int dir = Entities.RotOf(e);
             int nx = Entities.XOf(e) + DirX[dir], ny = Entities.YOf(e) + DirY[dir];
             int lane = Entities.GetB(e) & 1;
-            if (!Deliver(nx, ny, dir, lane, 0, stamp, false))
+            if (!Deliver(nx, ny, dir, lane, Item.Raw, stamp, false))
             {
                 lane ^= 1;
-                if (!Deliver(nx, ny, dir, lane, 0, stamp, false)) continue; // blocked: keep trying every tick, keep the work
+                if (!Deliver(nx, ny, dir, lane, Item.Raw, stamp, false)) continue; // blocked: keep trying every tick, keep the work
             }
             int variant = (int)_rng[(int)SystemId.Sources].NextBounded(4);
             Deliver(nx, ny, dir, lane, Item.Raw | (variant << 8), stamp, true);
@@ -208,6 +208,16 @@ public sealed partial class World
             case BuildingKind.Sink:
             {
                 if (commit) Entities.SetA(e, Entities.GetA(e) + 1);
+                return true;
+            }
+            case BuildingKind.Processor:
+            {
+                if (!TryGetRecipe(Entities.GetB(e) & 0xFFFF, out var recipe)) return false;
+                if (Item.TypeOf(item) != recipe.InputItem) return false;
+                int a = Entities.GetA(e);
+                int inn = a & 0xFF;
+                if (inn >= MachineBuffer) return false;
+                if (commit) Entities.SetA(e, (a & ~0xFF) | (inn + 1));
                 return true;
             }
             default:

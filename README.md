@@ -4,7 +4,7 @@ Top-down factory / crime-empire game, co-op first. This repo is milestone **M0: 
 Design docs live outside the repo (Game Design Doc and M0 Prototype Spec). Section numbers below refer to the M0 spec.
 
 ## Requirements
-- .NET 8 SDK (`global.json` pins 8.0.100, rolls forward to any 8.0.x)
+- .NET 10 SDK (`global.json` pins 10.0.100) to build, plus the .NET 8 runtime (projects target net8.0; the Godot client targets net10.0)
 - No other tools. NuGet restore needs network access once.
 
 ## Build, test, run
@@ -12,6 +12,7 @@ Design docs live outside the repo (Game Design Doc and M0 Prototype Spec). Secti
 dotnet build
 dotnet test
 dotnet run --project src/Sim.Tools -- belts           # a source, ten belts and a sink: the delivered counter climbs
+dotnet run --project src/Sim.Tools -- process         # source -> processor -> belts -> sink, loaded from data/content.json
 dotnet run --project src/Sim.Tools -- demo            # two worlds, same seeded bot script, hashes must match
 dotnet run -c Release --project src/Sim.Tools -- demo 1800 7
 ```
@@ -22,7 +23,7 @@ dotnet run -c Release --project src/Sim.Tools -- demo 1800 7
 - [x] 3. World and commands: chunks, entity pools, `Step`, command ordering and validation, place/remove/rotate, avatars, sub-hashed state hash, demo tool
 - [x] 4. Belts, source and sink: slot-based lanes, turns, side entry, splitter, counters (written, awaiting first build)
 - [x] 5. Offline Godot viewer (written, awaiting first run)
-- [ ] 6. Processor and content data
+- [x] 6. Processor machine, recipes, content loader and content hash (written, awaiting first build)
 - [ ] 7. Save, load, replay
 - [ ] 8. Lockstep server and client
 - [ ] 9. Join in progress and hash checks
@@ -54,12 +55,12 @@ float x = 1.5f;
 ## Layout
 ```
 src/Sim.Core        simulation, no dependencies
-src/Sim.Content     (step 6) data loaders
+src/Sim.Content     JSON content loader and content hash
 src/Net.Lockstep    (step 8) protocol and transport
 src/Sim.Tools       console tools: demo now; replay runner, bots, benchmark later
 src/Server          (step 8) headless host
 tests/              Sim.Core.Tests, Determinism.Tests, Net.Lockstep.Tests
-data/content.json   the single M0 recipe
+data/content.json   items, buildings (ids by position, starting at 1) and the single M0 recipe
 ```
 Client.Godot is added at step 5 (needs Godot 4 .NET installed).
 
@@ -85,9 +86,9 @@ What you should see on first launch:
 The viewer is offline: clicks become commands in a local queue that the 60 Hz loop applies. It uses the same `World` and
 command validation the network version will, so what you see here is what clients will agree on later.
 
-### If the build says "NETSDK1045: The current .NET SDK does not support targeting .NET 10.0"
-The repo-root `global.json` pins the .NET 8 SDK. `src/Client.Godot/global.json` overrides it with the .NET 10 SDK for the
-client only. Make sure that file exists and that `dotnet --list-sdks` shows a 10.x SDK.
+### If the build says "NETSDK1045" or "MSB4062 ... System.Runtime 10.0.0.0"
+The whole repo builds with the .NET 10 SDK (root `global.json`), while Sim.Core and the tests still target net8.0 (the
+.NET 8 runtime must stay installed to run tests). Check that `dotnet --list-sdks` shows a 10.x SDK.
 
 ### If the build shows CS8802 / "Xunit could not be found" / "Sim.Core.csproj does not exist"
 That means Godot was opened on a copy of the client files placed at the repo root (or anywhere other than
@@ -99,3 +100,27 @@ its own folder's `*.cs`, but its `../Sim.Core` reference still needs the real la
 That means no built assembly was loaded. Godot expects the project file to be named after `project/assembly_name`, so it is
 `Syndicate.Client.csproj`. After importing: close the project, delete the `.godot` folder inside `src/Client.Godot`, reopen it,
 click the hammer (Build) at the top right, and read the MSBuild panel at the bottom. A compile error there is the real cause.
+
+## VS Code setup
+1. Install **VS Code**, the **.NET 8 and .NET 10 SDKs** and **Godot 4.8 .NET**. Check with `dotnet --list-sdks`.
+2. File, Open Folder, pick the repo root (the folder with `Syndicate.sln`). Accept the recommended extensions
+   (C# Dev Kit and godot-tools).
+3. Edit `.vscode/settings.json` and `.vscode/launch.json`: set the Godot executable path to where you put it.
+4. Ctrl+Shift+B builds the sim, and the test task runs `dotnet test`. Run and Debug has "Sim.Tools demo".
+5. Godot: in Godot, Editor, Editor Settings, Dotnet, Editor, set External Editor to Visual Studio Code, so double-clicking a
+   script opens it in VS Code. Keep Godot open for the project (`src/Client.Godot`) and run the client with F5 there, or via
+   the "Godot client (play)" launch profile.
+6. Sim.Core stays net8.0 and the client is net10.0. Both build with the .NET 10 SDK, pinned in the root `global.json`.
+
+## Step 6: processor and content data
+- `Processor` is a 2x2 building. Items from a belt or source pointing at any of its tiles go into its input buffer (max 8).
+  Each batch takes exactly the recipe's tick count. Finished product waits in an output buffer (max 8) and is pushed onto the
+  first tile along its facing edge, one item per tick, alternating lanes. A full output buffer stops it (`BlockedOutput`).
+- Status (`World.GetMachineStatus`): `Working`, `StarvedInput`, `BlockedOutput`, `Idle` (no recipe). The Godot viewer colours the
+  machine green, yellow or red and shows `input > output` plus a progress bar.
+- `ConfigureMachine` command switches the recipe (must belong to that machine; clears the buffers).
+- `data/content.json` is loaded by `Syndicate.Content.ContentLoader`. Ids are positions in the file, starting at 1. Bad data throws
+  `ContentException` with a message naming the field. `ContentData.Hash` is a canonical hash of the meaning of the data
+  (formatting, comments and key order do not matter); clients will compare it at join (step 9).
+- Viewer keys changed: 5 = processor, 6 = eraser. Place source -> processor -> belts -> sink and watch the status colours.
+- Expected: `dotnet test` now runs 62 tests plus 1 skipped (16 new: 10 in `ProcessorTests`, 6 in `ContentTests`).

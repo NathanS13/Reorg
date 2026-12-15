@@ -10,6 +10,7 @@ public enum BuildingKind : byte
     Source = 2,    // one tile, rotation = output direction, Param = ticks between emissions
     Sink = 3,      // one tile, accepts items from any belt that points at it and counts them
     Splitter = 4,  // two tiles side by side across the flow, rotation = flow direction
+    Processor = 5, // 2x2 machine, rotation = output side, Param = default recipe id (see Machines.cs)
 }
 
 /// <summary>Item ids. An item in a belt slot is (type | variant << 8); 0 means empty.</summary>
@@ -194,12 +195,13 @@ public sealed partial class World
     private Command[] _scratch = new Command[64];
     private readonly Fnv1a64Sink _hash = new();
 
-    public World(int chunksX, int chunksY, ulong seed, BuildingDef[] defs)
+    public World(int chunksX, int chunksY, ulong seed, BuildingDef[] defs, RecipeDef[]? recipes = null)
     {
         if (chunksX <= 0 || chunksY <= 0) throw new ArgumentException("World needs at least one chunk");
         ChunksX = chunksX; ChunksY = chunksY; Width = chunksX * ChunkSize; Height = chunksY * ChunkSize;
         Seed = seed;
         _defs = defs;
+        _recipes = recipes ?? Array.Empty<RecipeDef>();
         _occ = new int[chunksX * chunksY * ChunkTiles];
         for (int i = 0; i < _rng.Length; i++) _rng[i] = Pcg32.ForSystem(seed, i);
         InitBelts();
@@ -271,7 +273,7 @@ public sealed partial class World
 
         RunAvatars();
         RunSources();
-        // machines slot in here at M0 step 6
+        RunMachines();
         RunBelts();   // sinks consume inside the belt hand-off, so there is no separate sink pass
         Tick++;
     }
@@ -320,7 +322,7 @@ public sealed partial class World
                 Avatars.Dx[c.Player] = (sbyte)Clamp1(c.P0);
                 Avatars.Dy[c.Player] = (sbyte)Clamp1(c.P1);
                 return true;
-            case CommandType.ConfigureMachine: return false; // arrives with recipes in M0 step 6
+            case CommandType.ConfigureMachine: return DoConfigure(c);
             default: return false;
         }
     }
@@ -345,6 +347,7 @@ public sealed partial class World
         Footprint(def, rot, out int w, out int h);
         var id = Entities.Create(def.Id, c.P1, c.P2, (byte)rot);
         SetFootprint(c.P1, c.P2, w, h, id.Index + 1);
+        if (def.Kind == BuildingKind.Processor) Entities.SetB(id.Index, def.Param & 0xFFFF); // default recipe
         return true;
     }
 
