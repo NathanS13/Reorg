@@ -1,43 +1,69 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text;
 using Godot;
+using Syndicate.Content;
+using Syndicate.Net;
 using Syndicate.Sim;
 
 namespace Syndicate.Client;
 
 /// <summary>
-/// M0 step 5: offline viewer. No network. Mouse and keyboard become commands in a local queue; a fixed 60 Hz accumulator
-/// steps the simulation; drawing only reads world state. Placeholder art: coloured squares and arrows.
+/// The M0 client: a viewer and a build tool on top of the lockstep libraries. It contains no game rules. Every way of playing
+/// uses the same <see cref="LockstepClient"/>, so what you test offline is what runs online:
+///   Offline - a private server runs inside this process and you are its only player.
+///   Host    - the same, plus a TCP listener so other clients can join.
+///   Join    - connect to a server (the headless Server, or another player's Host).
+/// Mouse and keyboard become commands sent to the server; the world on screen only ever changes by ticks the server ordered.
 ///
 /// Controls: 1 belt, 2 source, 3 sink, 4 splitter, 5 processor, 6 eraser. R rotates the ghost. T rotates the building under the cursor.
-/// Left click or drag places. Right click removes. Middle drag or WASD pans. Mouse wheel zooms. Space pauses.
+/// Left click or drag places. Right click removes. Middle drag or WASD pans. Mouse wheel zooms. Arrow keys move your avatar.
+/// Space pauses (offline only). Esc returns to the menu.
+/// Command line (after --): --offline, --host [port], --join host:port skip the menu.
 /// </summary>
 public partial class Main : Node2D
 {
     private const int Tile = 32;
-    private const double TickSeconds = 1.0 / 60.0;
-    private const int MaxStepsPerFrame = 5;
 
     private enum BuildTool { Belt, Source, Sink, Splitter, Processor, Erase }
+    private enum Mode { Menu, Offline, Host, Join }
 
-    private World _world;
-    private readonly List<Command> _pending = new();
-    private uint _seq;
-    private double _acc;
+    // game data, loaded once from the copy embedded in this assembly
+    private ContentData _content;
+    private ushort _belt, _source, _sink, _splitter, _processor;
+
+    // the session
+    private Mode _mode = Mode.Menu;
+    private LockstepServer _server;       // Offline and Host only
+    private FixedStep _serverStep;
+    private LockstepClient _client;
+    private readonly ClientPacer _pacer = new();
+    private string _desyncReportPath;
+    private double _flushTimer, _pingTimer;
     private bool _paused;
+    private readonly List<(CommandType Type, int P0, int P1, int P2, int P3)> _demo = new();
+    private bool _demoSent;
+    private int _sentDx, _sentDy;
+    private uint _lastStallCount;
+    private ulong _stallShownUntil;
 
+    // what the player is doing
     private BuildTool _tool = BuildTool.Belt;
     private int _rot;
     private int _lastDragX = int.MinValue, _lastDragY = int.MinValue;
 
+    // UI
     private Camera2D _cam;
     private Label _hud;
-    private string _hashText = "";
+    private Control _menu;
+    private LineEdit _hostPort, _joinAddress;
+    private Label _menuMessage;
+
+    private World _world => _client?.World;
 
     public override void _Ready()
     {
-        _world = new World(2, 2, 2024, Defs.All(), Defs.Recipes());
-        _world.Step(new[] { new Command(_world.Tick, World.ServerPlayer, ++_seq, CommandType.PlayerJoin, 0) });
-
         _cam = new Camera2D { Position = new Vector2(12 * Tile, 9 * Tile) };
         AddChild(_cam);
         _cam.MakeCurrent();
@@ -49,56 +75,284 @@ public partial class Main : Node2D
         _hud.AddThemeColorOverride("font_outline_color", Colors.Black);
         _hud.AddThemeConstantOverride("outline_size", 4);
         layer.AddChild(_hud);
+        BuildMenu(layer);
 
-        BuildDemoFactory();
+        try
+        {
+            _content = LoadContent();
+            _belt = _content.BuildingId("belt"); _source = _content.BuildingId("source"); _sink = _content.BuildingId("sink");
+            _splitter = _content.BuildingId("splitter"); _processor = _content.BuildingId("processor");
+        }
+        catch (ContentException e)
+        {
+            ShowMenuError("The game data could not be loaded: " + e.Message);
+            _content = null;
+            return;
+        }
+
+        ApplyCommandLine();
     }
 
-    // ---- demo layout: a source, belts with a turn, and a sink; and a splitter feeding two sinks ------------
+    public override void _ExitTree() => StopSession();
+
+    private static ContentData LoadContent()
+    {
+        using Stream stream = typeof(Main).Assembly.GetManifestResourceStream("content.json");
+        if (stream == null) throw new ContentException("content.json is not embedded in the client assembly");
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return ContentLoader.Parse(reader.ReadToEnd());
+    }
+
+    // ---- menu and starting a session ----------------------------------------------------------------------
+
+    private void BuildMenu(CanvasLayer layer)
+    {
+        var panel = new PanelContainer();
+        _menu = panel;
+        layer.AddChild(panel);
+        panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
+        panel.GrowHorizontal = Control.GrowDirection.Both;
+        panel.GrowVertical = Control.GrowDirection.Both;
+
+        var margin = new MarginContainer();
+        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) margin.AddThemeConstantOverride(side, 16);
+        panel.AddChild(margin);
+
+        var box = new VBoxContainer { CustomMinimumSize = new Vector2(380, 0) };
+        box.AddThemeConstantOverride("separation", 8);
+        margin.AddChild(box);
+
+        box.AddChild(new Label { Text = "Syndicate  -  M0", HorizontalAlignment = HorizontalAlignment.Center });
+
+        var offline = new Button { Text = "Play offline (you are the only player)" };
+        offline.Pressed += () => StartLocal(Mode.Offline, 0);
+        box.AddChild(offline);
+
+        var hostRow = new HBoxContainer();
+        box.AddChild(hostRow);
+        var host = new Button { Text = "Host a game on port" };
+        _hostPort = new LineEdit { Text = "7777", CustomMinimumSize = new Vector2(80, 0) };
+        host.Pressed += () => StartLocal(Mode.Host, ParsePort(_hostPort.Text));
+        hostRow.AddChild(host);
+        hostRow.AddChild(_hostPort);
+
+        var joinRow = new HBoxContainer();
+        box.AddChild(joinRow);
+        var join = new Button { Text = "Join" };
+        _joinAddress = new LineEdit { Text = "127.0.0.1:7777", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        join.Pressed += () => StartJoin(_joinAddress.Text);
+        joinRow.AddChild(join);
+        joinRow.AddChild(_joinAddress);
+
+        _menuMessage = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(380, 0) };
+        _menuMessage.AddThemeColorOverride("font_color", new Color(1f, 0.55f, 0.5f));
+        box.AddChild(_menuMessage);
+    }
+
+    private void ShowMenuError(string text)
+    {
+        _menuMessage.Text = text;
+        _menu.Visible = true;
+    }
+
+    private void ApplyCommandLine()
+    {
+        string[] args = OS.GetCmdlineUserArgs();
+        for (int i = 0; i < args.Length; i++)
+        {
+            string a = args[i];
+            if (a == "--offline") { StartLocal(Mode.Offline, 0); return; }
+            if (a == "--host") { StartLocal(Mode.Host, i + 1 < args.Length ? ParsePort(args[i + 1]) : 7777); return; }
+            if (a == "--join" && i + 1 < args.Length) { _joinAddress.Text = args[i + 1]; StartJoin(args[i + 1]); return; }
+        }
+    }
+
+    private static int ParsePort(string text) => int.TryParse(text, out int p) && p >= 1 && p <= 65535 ? p : 7777;
+
+    private static bool TryParseAddress(string text, out string host, out int port)
+    {
+        host = "";
+        port = 7777;
+        text = text.Trim();
+        if (text.Length == 0) return false;
+        int colon = text.LastIndexOf(':');
+        if (colon < 0) { host = text; return true; }
+        host = text.Substring(0, colon);
+        return host.Length > 0 && int.TryParse(text.Substring(colon + 1), out port) && port >= 1 && port <= 65535;
+    }
+
+    private ServerOptions NewServerOptions(int inputDelay)
+    {
+        string root = OS.GetUserDataDir();
+        string sessions = System.IO.Path.Combine(root, "sessions");
+        Directory.CreateDirectory(sessions);
+        string replayPath = System.IO.Path.Combine(sessions, "session-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + ".replay");
+        GD.Print("recording this session to " + replayPath);
+
+        return new ServerOptions
+        {
+            ChunksX = 2, ChunksY = 2, Seed = 2024,
+            Defs = _content.Buildings, Recipes = _content.Recipes, ContentHash = _content.Hash,
+            InputDelay = inputDelay,
+            ReplayStream = new FileStream(replayPath, FileMode.Create, System.IO.FileAccess.Write, FileShare.Read),
+            Log = text => GD.Print("server: " + text),
+            DiagnosticSink = (name, body) =>
+            {
+                string dir = System.IO.Path.Combine(root, "diag");
+                Directory.CreateDirectory(dir);
+                _desyncReportPath = System.IO.Path.Combine(dir, name);
+                File.WriteAllText(_desyncReportPath, body);
+                GD.PushError("DESYNC. Report written to " + _desyncReportPath);
+            },
+        };
+    }
+
+    private void StartLocal(Mode mode, int port)
+    {
+        if (_content == null) return;
+        StopSession();
+        try
+        {
+            ServerOptions options = NewServerOptions(mode == Mode.Offline ? 2 : 4);
+            _server = new LockstepServer(options);
+            _serverStep = new FixedStep(options.TickRate);
+            if (mode == Mode.Host) _server.AddListener(new TcpListenerTransport(port));
+            var local = new MemoryListener();
+            _server.AddListener(local);
+            _client = new LockstepClient(local.Connect(), _content.Buildings, _content.Recipes, _content.Hash, "host");
+            _mode = mode;
+            if (mode == Mode.Offline) BuildDemoFactory();
+            BeginPlaying();
+        }
+        catch (Exception e)
+        {
+            GD.PushError(e.ToString());
+            StopSession();
+            ShowMenuError(e.Message);
+        }
+    }
+
+    private void StartJoin(string address)
+    {
+        if (_content == null) return;
+        StopSession();
+        if (!TryParseAddress(address, out string host, out int port))
+        {
+            ShowMenuError("Type the address as host:port, for example 192.168.1.20:7777");
+            return;
+        }
+        try
+        {
+            IConnection connection = TcpConnection.Connect(host, port, 4000);
+            _client = new LockstepClient(connection, _content.Buildings, _content.Recipes, _content.Hash, System.Environment.UserName);
+            _mode = Mode.Join;
+            BeginPlaying();
+        }
+        catch (IOException e)
+        {
+            StopSession();
+            ShowMenuError(e.Message);
+        }
+    }
+
+    private void BeginPlaying()
+    {
+        _menu.Visible = false;
+        _menuMessage.Text = "";
+        _paused = false;
+        _cam.Position = new Vector2(12 * Tile, 9 * Tile);
+        _cam.Zoom = Vector2.One;
+    }
+
+    private void StopSession()
+    {
+        _client?.Dispose();
+        _client = null;
+        _server?.Dispose(); // also closes the replay
+        _server = null;
+        _mode = Mode.Menu;
+        _demo.Clear();
+        _demoSent = false;
+        _sentDx = _sentDy = 0;
+        _desyncReportPath = null;
+        _lastStallCount = 0;
+    }
+
+    private void ReturnToMenu(string message)
+    {
+        StopSession();
+        ShowMenuError(message);
+    }
+
+    // ---- demo layout (offline only): a source, belts with a turn, and a sink; a splitter; and a processor chain ----
 
     private void BuildDemoFactory()
     {
-        PlaceLater(Defs.Source, 2, 4, 0);
-        for (int x = 3; x <= 14; x++) PlaceLater(Defs.Belt, x, 4, 0);
-        for (int y = 4; y <= 8; y++) PlaceLater(Defs.Belt, 15, y, 1);
-        PlaceLater(Defs.Sink, 15, 9, 0);
+        void Put(ushort type, int x, int y, int rot) => _demo.Add((CommandType.PlaceBuilding, type, x, y, rot));
 
-        PlaceLater(Defs.Source, 2, 13, 0);
-        for (int x = 3; x <= 5; x++) PlaceLater(Defs.Belt, x, 13, 0);
-        PlaceLater(Defs.Splitter, 6, 13, 0);
-        for (int x = 7; x <= 10; x++) { PlaceLater(Defs.Belt, x, 13, 0); PlaceLater(Defs.Belt, x, 14, 0); }
-        PlaceLater(Defs.Sink, 11, 13, 0);
-        PlaceLater(Defs.Sink, 11, 14, 0);
+        Put(_source, 2, 4, 0);
+        for (int x = 3; x <= 14; x++) Put(_belt, x, 4, 0);
+        for (int y = 4; y <= 8; y++) Put(_belt, 15, y, 1);
+        Put(_sink, 15, 9, 0);
+
+        Put(_source, 2, 13, 0);
+        for (int x = 3; x <= 5; x++) Put(_belt, x, 13, 0);
+        Put(_splitter, 6, 13, 0);
+        for (int x = 7; x <= 10; x++) { Put(_belt, x, 13, 0); Put(_belt, x, 14, 0); }
+        Put(_sink, 11, 13, 0);
+        Put(_sink, 11, 14, 0);
 
         // source -> processor (2x2) -> belts -> sink. Output leaves from the processor's facing edge.
-        PlaceLater(Defs.Source, 2, 20, 0);
-        PlaceLater(Defs.Processor, 3, 20, 0);
-        for (int x = 5; x <= 10; x++) PlaceLater(Defs.Belt, x, 20, 0);
-        PlaceLater(Defs.Sink, 11, 20, 0);
+        Put(_source, 2, 20, 0);
+        Put(_processor, 3, 20, 0);
+        for (int x = 5; x <= 10; x++) Put(_belt, x, 20, 0);
+        Put(_sink, 11, 20, 0);
     }
 
-    private void PlaceLater(ushort type, int x, int y, int rot) => _pending.Add(Command.Place(_world.Tick, 0, ++_seq, type, x, y, rot));
-
-    // ---- the fixed-rate loop ------------------------------------------------------------------------------
+    // ---- the frame loop -----------------------------------------------------------------------------------
 
     public override void _Process(double delta)
     {
-        Pan(delta);
-
-        if (!_paused)
+        if (_client == null)
         {
-            _acc += delta;
-            int steps = 0;
-            while (_acc >= TickSeconds && steps < MaxStepsPerFrame)
-            {
-                _world.Step(_pending.ToArray());
-                _pending.Clear();
-                _acc -= TickSeconds;
-                steps++;
-                if (_world.Tick % 60 == 0) _hashText = _world.ComputeHash().ToString();
-            }
-            if (steps == MaxStepsPerFrame) _acc = 0; // fell behind: drop the backlog instead of spiralling
+            _hud.Text = "";
+            QueueRedraw();
+            return;
         }
-        // While paused, edits stay queued and are applied when time resumes.
+
+        Pan(delta);
+        bool running = !(_paused && _mode == Mode.Offline);
+
+        if (_server != null)
+        {
+            _server.Poll();
+            if (running)
+            {
+                int due = _serverStep.Advance(delta, 10);
+                for (int i = 0; i < due; i++) _server.Tick();
+            }
+            _flushTimer += delta;
+            if (_flushTimer >= 1) { _flushTimer = 0; _server.FlushReplay(); }
+        }
+
+        if (running) _pacer.Advance(_client, delta);
+        else _client.Poll();
+
+        if (_client.Phase == ClientPhase.Rejected) { ReturnToMenu("The server turned this client away: " + _client.RejectReason); return; }
+        if (_client.Phase == ClientPhase.Closed) { ReturnToMenu("Disconnected: " + _client.Error); return; }
+
+        if (_client.IsJoined)
+        {
+            if (!_demoSent)
+            {
+                _demoSent = true;
+                foreach (var c in _demo) _client.Submit(c.Type, c.P0, c.P1, c.P2, c.P3);
+            }
+            SendAvatarDirection();
+        }
+
+        _pingTimer += delta;
+        if (_pingTimer >= 2) { _pingTimer = 0; _client.SendPing(); }
 
         UpdateHud();
         QueueRedraw();
@@ -114,28 +368,68 @@ public partial class Main : Node2D
         if (d != Vector2.Zero) _cam.Position += d.Normalized() * (float)(600.0 * delta) / _cam.Zoom.X;
     }
 
+    // The avatar keeps moving in the last direction it was given, so only changes are sent.
+    private void SendAvatarDirection()
+    {
+        int dx = (Input.IsKeyPressed(Key.Right) ? 1 : 0) - (Input.IsKeyPressed(Key.Left) ? 1 : 0);
+        int dy = (Input.IsKeyPressed(Key.Down) ? 1 : 0) - (Input.IsKeyPressed(Key.Up) ? 1 : 0);
+        if (dx == _sentDx && dy == _sentDy) return;
+        if (_client.Submit(CommandType.MoveAvatar, dx, dy)) { _sentDx = dx; _sentDy = dy; }
+    }
+
     private void UpdateHud()
     {
-        int delivered = 0, working = 0, starved = 0, blocked = 0;
-        for (int e = 0; e < _world.Entities.HighWater; e++)
+        World world = _world;
+        var sb = new StringBuilder();
+        string where = _mode switch
         {
-            if (!_world.Entities.IsAlive(e)) continue;
-            _world.TryGetDef(_world.Entities.TypeOf(e), out var def);
-            if (def.Kind == BuildingKind.Sink) delivered += _world.Entities.GetA(e);
+            Mode.Offline => "OFFLINE",
+            Mode.Host => "HOSTING",
+            _ => "JOINED",
+        };
+        sb.Append(where).Append("   slot ").Append(_client.Slot).Append(_client.IsJoined ? "" : "   (joining...)");
+        if (_server != null) sb.Append("   players ").Append(_server.LiveClientCount);
+        sb.Append('\n');
+
+        if (world == null)
+        {
+            sb.Append("connecting: ").Append(_client.Phase);
+            _hud.Text = sb.ToString();
+            return;
+        }
+
+        // M0 spec section 8: tick, server tick, buffered ticks, stall count, last hash and its result.
+        if (_client.StallCount != _lastStallCount) { _lastStallCount = _client.StallCount; _stallShownUntil = Time.GetTicksMsec() + 600; }
+        bool stalling = Time.GetTicksMsec() < _stallShownUntil;
+        string serverTick = _server != null ? _server.World.Tick.ToString() : "~" + Math.Max(0L, (long)_client.LatestBatchTick - _client.InputDelay);
+        sb.Append($"tick {_client.Tick}   server tick {serverTick}   buffered {_client.BufferedTicks}   stalls {_client.StallCount}   ping {_client.LastRttMs:F0} ms");
+        if (stalling) sb.Append("   [STALLING: waiting for the server]");
+        sb.Append('\n');
+        sb.Append($"last hash @{_client.LastHashTick}: {_client.LastHash}   ");
+        if (_client.Phase == ClientPhase.Desynced) sb.Append($"DESYNC at tick {_client.Mismatch?.Tick}: the session is halted. Press Esc.");
+        else if (_server != null && _server.Halted) sb.Append("DESYNC: the session is halted. Press Esc.");
+        else sb.Append("no mismatch reported" + (_server != null ? $" ({_server.HashesChecked} checked by the server)" : ""));
+        sb.Append('\n');
+        if (_desyncReportPath != null) sb.Append("desync report: ").Append(_desyncReportPath).Append('\n');
+
+        int delivered = 0, working = 0, starved = 0, blocked = 0;
+        for (int e = 0; e < world.Entities.HighWater; e++)
+        {
+            if (!world.Entities.IsAlive(e)) continue;
+            world.TryGetDef(world.Entities.TypeOf(e), out var def);
+            if (def.Kind == BuildingKind.Sink) delivered += world.Entities.GetA(e);
             else if (def.Kind == BuildingKind.Processor)
             {
-                var st = _world.GetMachineStatus(e);
+                var st = world.GetMachineStatus(e);
                 if (st == MachineStatus.Working) working++;
                 else if (st == MachineStatus.StarvedInput) starved++;
                 else if (st == MachineStatus.BlockedOutput) blocked++;
             }
         }
-        _hud.Text =
-            $"tick {_world.Tick}{(_paused ? "  (paused)" : "")}   hash {_hashText}\n" +
-            $"emitted {_world.TotalEmitted}   on belts {_world.CountItems()}   delivered {delivered}   dropped cmds {_world.DroppedCommands}\n" +
-            $"machines: working {working}  starved {starved}  blocked {blocked}\n" +
-            $"tool: {_tool}  rot: {_rot}     [1 belt  2 source  3 sink  4 splitter  5 processor  6 erase]  [R rotate ghost  T rotate under cursor  space pause]\n" +
-            "[left click/drag place  right click remove  middle drag or WASD pan  wheel zoom]";
+        sb.Append($"emitted {world.TotalEmitted}   on belts {world.CountItems()}   delivered {delivered}   dropped cmds {world.DroppedCommands}   machines: working {working} starved {starved} blocked {blocked}\n");
+        sb.Append($"tool: {_tool}  rot: {_rot}{(_paused ? "   (paused)" : "")}     [1 belt  2 source  3 sink  4 splitter  5 processor  6 erase]  [R rotate ghost  T rotate under cursor  arrows move avatar  Esc menu]\n");
+        sb.Append("[left click/drag place  right click remove  middle drag or WASD pan  wheel zoom" + (_mode == Mode.Offline ? "  space pause" : "") + "]");
+        _hud.Text = sb.ToString();
     }
 
     // ---- input -> commands --------------------------------------------------------------------------------
@@ -146,8 +440,13 @@ public partial class Main : Node2D
         return (Mathf.FloorToInt(m.X / Tile), Mathf.FloorToInt(m.Y / Tile));
     }
 
+    // Commands only count once this player's avatar exists; before that the server would drop them.
+    private bool CanAct => _client != null && _client.Phase == ClientPhase.Live && _client.IsJoined;
+
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (_client == null) return;
+
         if (@event is InputEventKey key && key.Pressed && !key.Echo)
         {
             switch (key.Keycode)
@@ -159,12 +458,17 @@ public partial class Main : Node2D
                 case Key.Key5: _tool = BuildTool.Processor; break;
                 case Key.Key6: _tool = BuildTool.Erase; break;
                 case Key.R: _rot = (_rot + 1) & 3; break;
-                case Key.Space: _paused = !_paused; break;
+                case Key.Space: if (_mode == Mode.Offline) _paused = !_paused; break;
+                case Key.Escape: ReturnToMenu(""); break;
                 case Key.T:
                 {
                     var (tx, ty) = MouseTile();
-                    int e = _world.EntityAt(tx, ty);
-                    if (e >= 0) _pending.Add(Command.Rotate(_world.Tick, 0, ++_seq, _world.Entities.IdOf(e), (_world.Entities.RotOf(e) + 1) & 3));
+                    int e = _world == null ? -1 : _world.EntityAt(tx, ty);
+                    if (e >= 0 && CanAct)
+                    {
+                        EntityId id = _world.Entities.IdOf(e);
+                        _client.Submit(CommandType.RotateBuilding, id.Index, id.Generation, (_world.Entities.RotOf(e) + 1) & 3);
+                    }
                     break;
                 }
             }
@@ -195,25 +499,28 @@ public partial class Main : Node2D
 
     private void ActAtMouse()
     {
+        if (!CanAct) return;
         var (tx, ty) = MouseTile();
         if (tx == _lastDragX && ty == _lastDragY) return;
         _lastDragX = tx; _lastDragY = ty;
         if (_tool == BuildTool.Erase) { RemoveAtMouse(); return; }
-        ushort type = ToolType();
-        _pending.Add(Command.Place(_world.Tick, 0, ++_seq, type, tx, ty, _rot));
+        _client.Submit(CommandType.PlaceBuilding, ToolType(), tx, ty, _rot);
     }
 
     private ushort ToolType() => _tool switch
     {
-        BuildTool.Belt => Defs.Belt, BuildTool.Source => Defs.Source, BuildTool.Sink => Defs.Sink,
-        BuildTool.Processor => Defs.Processor, _ => Defs.Splitter,
+        BuildTool.Belt => _belt, BuildTool.Source => _source, BuildTool.Sink => _sink,
+        BuildTool.Processor => _processor, _ => _splitter,
     };
 
     private void RemoveAtMouse()
     {
+        if (!CanAct) return;
         var (tx, ty) = MouseTile();
         int e = _world.EntityAt(tx, ty);
-        if (e >= 0) _pending.Add(Command.Remove(_world.Tick, 0, ++_seq, _world.Entities.IdOf(e)));
+        if (e < 0) return;
+        EntityId id = _world.Entities.IdOf(e);
+        _client.Submit(CommandType.RemoveBuilding, id.Index, id.Generation);
     }
 
     // ---- drawing (reads the world, never writes) ----------------------------------------------------------
@@ -223,13 +530,20 @@ public partial class Main : Node2D
     {
         new(1.0f, 0.62f, 0.2f), new(0.3f, 0.85f, 0.95f), new(0.9f, 0.4f, 0.85f), new(0.6f, 0.9f, 0.3f),
     };
+    private static readonly Color[] PlayerColor =
+    {
+        new(0.95f, 0.45f, 0.4f), new(0.4f, 0.75f, 0.95f), new(0.95f, 0.85f, 0.35f), new(0.55f, 0.9f, 0.5f), new(0.8f, 0.55f, 0.95f),
+    };
 
     public override void _Draw()
     {
+        World world = _world;
+        if (world == null) return;
+
         Transform2D inv = GetCanvasTransform().AffineInverse();
         Rect2 view = inv * GetViewportRect();
         int x0 = Mathf.Max(0, Mathf.FloorToInt(view.Position.X / Tile)), y0 = Mathf.Max(0, Mathf.FloorToInt(view.Position.Y / Tile));
-        int x1 = Mathf.Min(_world.Width - 1, Mathf.FloorToInt(view.End.X / Tile)), y1 = Mathf.Min(_world.Height - 1, Mathf.FloorToInt(view.End.Y / Tile));
+        int x1 = Mathf.Min(world.Width - 1, Mathf.FloorToInt(view.End.X / Tile)), y1 = Mathf.Min(world.Height - 1, Mathf.FloorToInt(view.End.Y / Tile));
 
         // ground
         for (int y = y0; y <= y1; y++)
@@ -238,30 +552,30 @@ public partial class Main : Node2D
                 Color c = ((x + y) & 1) == 0 ? new Color(0.15f, 0.17f, 0.16f) : new Color(0.17f, 0.19f, 0.18f);
                 DrawRect(new Rect2(x * Tile, y * Tile, Tile, Tile), c);
             }
-        for (int cx = 0; cx <= _world.ChunksX; cx++)
-            DrawLine(new Vector2(cx * World.ChunkSize * Tile, 0), new Vector2(cx * World.ChunkSize * Tile, _world.Height * Tile), new Color(0.4f, 0.45f, 0.5f), 2);
-        for (int cy = 0; cy <= _world.ChunksY; cy++)
-            DrawLine(new Vector2(0, cy * World.ChunkSize * Tile), new Vector2(_world.Width * Tile, cy * World.ChunkSize * Tile), new Color(0.4f, 0.45f, 0.5f), 2);
+        for (int cx = 0; cx <= world.ChunksX; cx++)
+            DrawLine(new Vector2(cx * World.ChunkSize * Tile, 0), new Vector2(cx * World.ChunkSize * Tile, world.Height * Tile), new Color(0.4f, 0.45f, 0.5f), 2);
+        for (int cy = 0; cy <= world.ChunksY; cy++)
+            DrawLine(new Vector2(0, cy * World.ChunkSize * Tile), new Vector2(world.Width * Tile, cy * World.ChunkSize * Tile), new Color(0.4f, 0.45f, 0.5f), 2);
 
         // buildings
-        float t = (_world.TicksSinceBeltStep + (float)(_acc / TickSeconds)) / World.BeltStepTicks;
+        float t = (world.TicksSinceBeltStep + (float)_pacer.Fraction) / World.BeltStepTicks;
         if (t > 1f) t = 1f;
-        for (int e = 0; e < _world.Entities.HighWater; e++)
+        for (int e = 0; e < world.Entities.HighWater; e++)
         {
-            if (!_world.Entities.IsAlive(e)) continue;
-            _world.TryGetDef(_world.Entities.TypeOf(e), out var def);
-            int x = _world.Entities.XOf(e), y = _world.Entities.YOf(e), rot = _world.Entities.RotOf(e);
+            if (!world.Entities.IsAlive(e)) continue;
+            world.TryGetDef(world.Entities.TypeOf(e), out var def);
+            int x = world.Entities.XOf(e), y = world.Entities.YOf(e), rot = world.Entities.RotOf(e);
             if (x > x1 + 2 || y > y1 + 2 || x < x0 - 2 || y < y0 - 2) continue;
 
             switch (def.Kind)
             {
                 case BuildingKind.Belt:
-                    DrawBeltTile(x, y, rot, new Color(0.24f, 0.25f, 0.29f), t);
+                    DrawBeltTile(x, y, rot, new Color(0.24f, 0.25f, 0.29f));
                     break;
                 case BuildingKind.Splitter:
                 {
                     World.Footprint(def, rot, out int w, out int h);
-                    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) DrawBeltTile(x + i, y + j, rot, new Color(0.2f, 0.32f, 0.5f), t);
+                    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) DrawBeltTile(x + i, y + j, rot, new Color(0.2f, 0.32f, 0.5f));
                     DrawRect(new Rect2(x * Tile, y * Tile, w * Tile, h * Tile), new Color(0.5f, 0.7f, 1f), false, 2);
                     break;
                 }
@@ -271,43 +585,52 @@ public partial class Main : Node2D
                     break;
                 case BuildingKind.Sink:
                     DrawRect(new Rect2(x * Tile + 2, y * Tile + 2, Tile - 4, Tile - 4), new Color(0.65f, 0.22f, 0.22f));
-                    DrawString(ThemeDB.FallbackFont, new Vector2(x * Tile + 3, y * Tile + 21), _world.Entities.GetA(e).ToString(), HorizontalAlignment.Left, Tile - 4, 11, Colors.White);
+                    DrawString(ThemeDB.FallbackFont, new Vector2(x * Tile + 3, y * Tile + 21), world.Entities.GetA(e).ToString(), HorizontalAlignment.Left, Tile - 4, 11, Colors.White);
                     break;
                 case BuildingKind.Processor:
-                    DrawProcessor(e, def, x, y, rot);
+                    DrawProcessor(world, e, def, x, y, rot);
                     break;
             }
         }
 
         // items, drawn above all belts
-        for (int e = 0; e < _world.Entities.HighWater; e++)
+        for (int e = 0; e < world.Entities.HighWater; e++)
         {
-            if (!_world.Entities.IsAlive(e)) continue;
-            _world.TryGetDef(_world.Entities.TypeOf(e), out var def);
+            if (!world.Entities.IsAlive(e)) continue;
+            world.TryGetDef(world.Entities.TypeOf(e), out var def);
             if (def.Kind != BuildingKind.Belt && def.Kind != BuildingKind.Splitter) continue;
-            int x = _world.Entities.XOf(e), y = _world.Entities.YOf(e), rot = _world.Entities.RotOf(e);
+            int x = world.Entities.XOf(e), y = world.Entities.YOf(e), rot = world.Entities.RotOf(e);
             World.Footprint(def, rot, out int w, out int h);
-            for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) DrawItems(x + i, y + j, rot, t);
+            for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) DrawItems(world, x + i, y + j, rot, t);
+        }
+
+        // players' avatars
+        for (int p = 0; p < Avatars.MaxPlayers; p++)
+        {
+            if (!world.Avatars.Active[p]) continue;
+            Vector2 pos = new(world.Avatars.X[p].Raw / 65536f * Tile, world.Avatars.Y[p].Raw / 65536f * Tile);
+            DrawCircle(pos, 9, PlayerColor[p]);
+            DrawArc(pos, 9, 0, Mathf.Tau, 20, p == _client.Slot ? Colors.White : Colors.Black, 2);
         }
 
         // ghost
         var (mx, my) = MouseTile();
-        if (_tool != BuildTool.Erase && _world.InBounds(mx, my))
+        if (_tool != BuildTool.Erase && world.InBounds(mx, my))
         {
             ushort type = ToolType();
-            _world.TryGetDef(type, out var gdef);
+            world.TryGetDef(type, out var gdef);
             World.Footprint(gdef, _rot, out int gw, out int gh);
-            bool ok = _world.CanPlace(type, mx, my, _rot);
+            bool ok = world.CanPlace(type, mx, my, _rot);
             Color gc = ok ? new Color(0.4f, 0.8f, 1f, 0.45f) : new Color(1f, 0.3f, 0.3f, 0.45f);
             DrawRect(new Rect2(mx * Tile, my * Tile, gw * Tile, gh * Tile), gc);
             DrawArrow(new Vector2(mx * Tile + gw * Tile / 2f, my * Tile + gh * Tile / 2f), _rot, Colors.White);
         }
     }
 
-    private void DrawProcessor(int e, BuildingDef def, int x, int y, int rot)
+    private void DrawProcessor(World world, int e, BuildingDef def, int x, int y, int rot)
     {
         World.Footprint(def, rot, out int w, out int h);
-        Color body = _world.GetMachineStatus(e) switch
+        Color body = world.GetMachineStatus(e) switch
         {
             MachineStatus.Working => new Color(0.25f, 0.55f, 0.3f),
             MachineStatus.StarvedInput => new Color(0.55f, 0.5f, 0.2f),
@@ -317,10 +640,10 @@ public partial class Main : Node2D
         DrawRect(new Rect2(x * Tile + 2, y * Tile + 2, w * Tile - 4, h * Tile - 4), body);
         DrawRect(new Rect2(x * Tile + 2, y * Tile + 2, w * Tile - 4, h * Tile - 4), new Color(0.85f, 0.9f, 0.85f), false, 2);
 
-        _world.TryGetRecipe(_world.MachineRecipe(e), out var rec);
-        float frac = rec.Ticks > 0 ? (float)_world.MachineProgress(e) / rec.Ticks : 0f;
+        world.TryGetRecipe(world.MachineRecipe(e), out var rec);
+        float frac = rec.Ticks > 0 ? (float)world.MachineProgress(e) / rec.Ticks : 0f;
         DrawRect(new Rect2(x * Tile + 6, (y + h) * Tile - 12, (w * Tile - 12) * frac, 5), new Color(0.9f, 0.95f, 0.7f));
-        DrawString(ThemeDB.FallbackFont, new Vector2(x * Tile + 6, y * Tile + 18), $"{_world.MachineInput(e)} > {_world.MachineOutput(e)}",
+        DrawString(ThemeDB.FallbackFont, new Vector2(x * Tile + 6, y * Tile + 18), $"{world.MachineInput(e)} > {world.MachineOutput(e)}",
             HorizontalAlignment.Left, w * Tile - 8, 12, Colors.White);
 
         // output marker on the seam where product leaves (first tile along the facing edge)
@@ -335,7 +658,7 @@ public partial class Main : Node2D
         DrawArrow(new Vector2(ox * Tile + Tile / 2f, oy * Tile + Tile / 2f) - Dir[rot] * (Tile / 2f), rot, new Color(1f, 0.9f, 0.5f));
     }
 
-    private void DrawBeltTile(int x, int y, int rot, Color body, float t)
+    private void DrawBeltTile(int x, int y, int rot, Color body)
     {
         DrawRect(new Rect2(x * Tile + 1, y * Tile + 1, Tile - 2, Tile - 2), body);
         DrawArrow(new Vector2(x * Tile + Tile / 2f, y * Tile + Tile / 2f), rot, new Color(0.55f, 0.58f, 0.65f));
@@ -348,17 +671,17 @@ public partial class Main : Node2D
         DrawLine(c + d * 6, c - d * 6 - p * 6, col, 2);
     }
 
-    private void DrawItems(int x, int y, int rot, float t)
+    private void DrawItems(World world, int x, int y, int rot, float t)
     {
         Vector2 d = Dir[rot], p = new(-d.Y, d.X);
         Vector2 center = new(x * Tile + Tile / 2f, y * Tile + Tile / 2f);
         for (int lane = 0; lane < World.Lanes; lane++)
             for (int slot = 0; slot < World.SlotsPerLane; slot++)
             {
-                int item = _world.ItemAt(x, y, lane, slot);
+                int item = world.ItemAt(x, y, lane, slot);
                 if (item == 0) continue;
                 float s = slot;
-                if (_world.ItemMoved(x, y, lane, slot)) s -= 1f - t;      // slide in from the previous slot
+                if (world.ItemMoved(x, y, lane, slot)) s -= 1f - t;      // slide in from the previous slot
                 Vector2 pos = center + d * (((s + 0.5f) / World.SlotsPerLane - 0.5f) * Tile) + p * ((lane == 0 ? -0.22f : 0.22f) * Tile);
                 DrawRect(new Rect2(pos - new Vector2(4, 4), new Vector2(8, 8)),
                     Item.TypeOf(item) == Item.Product ? new Color(1f, 0.92f, 0.45f) : Variant[Item.VariantOf(item) & 3]);

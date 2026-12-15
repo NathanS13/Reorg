@@ -1,0 +1,9 @@
+# Text files are stored with LF and checked out with LF on every platform,
+# so a replay, a hash or a diff never depends on line endings.
+* text=auto eol=lf
+*.sln text eol=crlf
+
+# Binary files
+*.replay binary
+*.png binary
+*.import binary

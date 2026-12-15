@@ -1,126 +1,165 @@
 # Syndicate (working title)
 
-Top-down factory / crime-empire game, co-op first. This repo is milestone **M0: deterministic lockstep core**.
-Design docs live outside the repo (Game Design Doc and M0 Prototype Spec). Section numbers below refer to the M0 spec.
+Top-down factory / crime-empire game, co-op first. This repo is milestone **M0: the deterministic lockstep core**:
+a simulation that gives identical results on every machine, a server and client that keep four or five players in step,
+and the tools to prove it. Design docs live outside the repo (Game Design Doc and M0 Prototype Spec). Section numbers
+below refer to the M0 spec.
 
 ## Requirements
-- .NET 10 SDK (`global.json` pins 10.0.100) to build, plus the .NET 8 runtime (projects target net8.0; the Godot client targets net10.0)
-- No other tools. NuGet restore needs network access once.
+- **.NET 10 SDK** to build everything (`global.json` pins 10.0.100, newer 10.0.x is fine). Godot 4.8 needs it.
+- **.NET 8 runtime** to run tests and tools (the libraries target net8.0; only the Godot client targets net10.0).
+- **Godot 4.8 .NET edition**, only for the viewer in `src/Client.Godot`.
+- NuGet restore needs network access once. Check with `dotnet --list-sdks` and `dotnet --list-runtimes`.
 
-## Build, test, run
+## Quick start
 ```
-dotnet build
-dotnet test
-dotnet run --project src/Sim.Tools -- belts           # a source, ten belts and a sink: the delivered counter climbs
-dotnet run --project src/Sim.Tools -- process         # source -> processor -> belts -> sink, loaded from data/content.json
-dotnet run --project src/Sim.Tools -- demo            # two worlds, same seeded bot script, hashes must match
-dotnet run -c Release --project src/Sim.Tools -- demo 1800 7
+dotnet build Syndicate.sln
+dotnet test Syndicate.sln                                  # 140 tests, a few of them take several seconds
+dotnet run -c Release --project src/Sim.Tools -- exit-review --quick
 ```
-
-## M0 status (spec section 11)
-- [x] 1. Skeleton: solution, projects, CI (Linux and Windows, Debug and Release), banned-API analyzer
-- [x] 2. Foundations: `Fx` Q16.16, PCG32, canonical writer/reader, FNV-1a state hash, unit tests
-- [x] 3. World and commands: chunks, entity pools, `Step`, command ordering and validation, place/remove/rotate, avatars, sub-hashed state hash, demo tool
-- [x] 4. Belts, source and sink: slot-based lanes, turns, side entry, splitter, counters (written, awaiting first build)
-- [x] 5. Offline Godot viewer (written, awaiting first run)
-- [x] 6. Processor machine, recipes, content loader and content hash (written, awaiting first build)
-- [ ] 7. Save, load, replay
-- [ ] 8. Lockstep server and client
-- [ ] 9. Join in progress and hash checks
-- [ ] 10. Bots, soak and benchmark
-- [ ] 11. Exit review
-
-**Build status.** Steps 1 to 3 built and passed on the first run (35 tests); step 4 added 9 more, all passing except one test-only bug that is now fixed. Steps 4 and 5 were written without a compiler:
-run `dotnet test` and fix anything it finds before starting step 5.
-
-## Verifying step 1 (the analyzer)
-Add this line inside any method in `src/Sim.Core`:
-```csharp
-float x = 1.5f;
-```
-`dotnet build` must fail with `RS0030` (banned API: System.Single). Remove the line again. The banned list is
-`src/Sim.Core/BannedSymbols.txt`: floats, `System.Math`, `Random`, clocks, `Environment`, threads and tasks,
-`HashSet`, dictionary iteration, `GetHashCode`, file IO and sockets.
-
-## Rules that protect determinism
-- `Sim.Core` depends on nothing but the .NET base library. No engine, network, clock, file or thread access.
-- All state changes happen in `World.Step(commands)`. One call is one tick.
-- Commands are sorted by (player, seq) before applying, so arrival order within a tick never matters.
-- Invalid commands are dropped and counted, never thrown. A command's tick must equal the world tick; its seq must be
-  higher than the player's last seq (duplicates and old sequence numbers are dropped).
-- Players act only after the server issues `PlayerJoin` for their slot. Joins and leaves are commands in the ordered stream.
-- State is hashed through the same canonical writer used for saves (little-endian, no padding). `WorldHash` carries
-  sub-hashes (tiles, entities, avatars, rng, meta) so a desync names the area that diverged.
+Use `-c Release` for anything timing related (`bench`, `exit-review`, long soaks). Debug builds are several times slower.
 
 ## Layout
 ```
-src/Sim.Core        simulation, no dependencies
-src/Sim.Content     JSON content loader and content hash
-src/Net.Lockstep    (step 8) protocol and transport
-src/Sim.Tools       console tools: demo now; replay runner, bots, benchmark later
-src/Server          (step 8) headless host
-tests/              Sim.Core.Tests, Determinism.Tests, Net.Lockstep.Tests
-data/content.json   items, buildings (ids by position, starting at 1) and the single M0 recipe
+src/Sim.Core        the simulation: Fx, Pcg32, World, belts, machines, snapshots, replays. Depends on nothing.
+src/Sim.Content     loads data/content.json, validates it, computes the content hash
+src/Net.Lockstep    protocol, transports (memory and TCP), LockstepServer, LockstepClient, bots, SimulatedSession
+src/Server          headless dedicated server (a thin shell around LockstepServer)
+src/Sim.Tools       console tools: factory, replay, hashdiff, soak, bot, bench, exit-review
+src/Client.Godot    the Godot 4.8 viewer: offline, host and join (not part of the solution, see below)
+src/Shared          command-line parsing shared by Server and Sim.Tools
+tests/              Sim.Core.Tests, Net.Lockstep.Tests, Determinism.Tests, golden/ (the recorded replay)
+data/content.json   items, buildings (ids are positions, starting at 1) and recipes
+docs/               M0-EXIT-REVIEW.md: how to measure and record the six exit criteria
 ```
-Client.Godot is added at step 5 (needs Godot 4 .NET installed).
 
-## Step 5: the Godot viewer (`src/Client.Godot`)
-Requires **Godot 4.8 (.NET edition)** and the **.NET 10 SDK** (Godot 4.8 needs it for C# projects; your .NET 8 SDK stays for
-the rest of the repo). The client targets `net10.0` and references `Sim.Core` (`net8.0`). It is deliberately not part of
-`Syndicate.sln`, so `dotnet build` and CI keep working without Godot.
+## The tools
+All of them are `dotnet run -c Release --project src/Sim.Tools -- <command>`. Exit code: 0 success, 1 bad command line or
+unreadable input, 2 the check failed. `--help` works everywhere.
 
-Open it: Godot project manager, Import, pick `src/Client.Godot/project.godot`, then press F5. If your installed Godot is
-not exactly 4.8.0, change the version in `Syndicate.Client.csproj` (`Godot.NET.Sdk/4.8.0`) to match.
+| command | what it does |
+|---|---|
+| `factory [--ticks N]` | Source, processor, belts and sink from the content file; prints progress. A smoke test. |
+| `soak [--minutes 60] [--players 4] [--join-at-minute 10] [--latency 2] [--jitter 2] [--delay 4] [--seed 1] [--replay FILE] [--diag-dir DIR]` | Bots against a real server on a virtual clock, with a late joiner. Fails on any hash mismatch. Runs far faster than real time. |
+| `replay FILE [--stop TICK]` | Re-runs a recorded session headless and checks every recorded hash. |
+| `hashdiff A B` | Compares two replays (for example the same game recorded on two machines): first tick that differs, which part of the state, and the commands around it. |
+| `bot [--host 127.0.0.1] [--port 7777] [--seed 1] [--name bot] [--minutes 0]` | One real-time bot player for a running server. |
+| `bench [--ticks 1200] [--warmup 5000] [--cells 1000] [--loops 24] [--budget-ms 8]` | Builds 20,000+ belt items and 1,000 machines and times every tick. |
+| `exit-review [--minutes 60] [--quick] [--report FILE]` | Measures all six M0 exit criteria and prints PASS or FAIL for each. |
 
-Controls: `1` belt, `2` source, `3` sink, `4` splitter, `5` eraser. `R` rotates the ghost, `T` rotates the building under
-the cursor. Left click or drag places, right click removes. Middle drag or WASD pans, mouse wheel zooms, space pauses.
+### Server
+```
+dotnet run -c Release --project src/Server -- --port 7777
+```
+Options: `--port`, `--content`, `--chunks WxH`, `--seed`, `--delay` (input delay in ticks, default 4), `--max-players` (1 to 5),
+`--replay FILE|none`, `--diag-dir`, `--no-pause`, `--quiet`. It records every session to `sessions/session-<time>.replay`
+and writes a diagnostic file to `diag/` if hashes ever disagree (then it halts and exits with code 2).
+Stop it with Ctrl+C so the replay is closed properly (a replay from a crashed server still works: the part that exists is checked).
 
-What you should see on first launch:
-1. Two demo factories: a source, a belt run with a turn and a sink (the sink number climbs), and a source feeding a splitter
-   that sends alternate items to two sinks.
-2. Orange, cyan, magenta and green items sliding smoothly along the belts, in two lanes.
-3. The HUD line "emitted = delivered + on belts" holding true at all times.
-4. A blue ghost under the mouse that turns red where placing is invalid. Drag to lay a belt line.
-5. Items piling up behind a belt you delete, and resuming when you rebuild it.
+Try it on one machine: start the server, then run `bot --minutes 2` in two more terminals, then connect the Godot client with Join.
 
-The viewer is offline: clicks become commands in a local queue that the 60 Hz loop applies. It uses the same `World` and
-command validation the network version will, so what you see here is what clients will agree on later.
+### Godot client
+Open Godot, Import, pick `src/Client.Godot/project.godot`, press F5. If your Godot is not exactly 4.8.0, change the version in
+`Syndicate.Client.csproj` (`Godot.NET.Sdk/4.8.0`). The menu has three modes:
+- **Offline**: an in-process server and one client, with a demo factory. Space pauses.
+- **Host**: the same, plus a TCP listener (default port 7777) so others can join you.
+- **Join**: connect to `host:port`.
 
-### If the build says "NETSDK1045" or "MSB4062 ... System.Runtime 10.0.0.0"
-The whole repo builds with the .NET 10 SDK (root `global.json`), while Sim.Core and the tests still target net8.0 (the
-.NET 8 runtime must stay installed to run tests). Check that `dotnet --list-sdks` shows a 10.x SDK.
+Command line (after `--`): `--offline`, `--host [port]`, `--join host:port`.
 
-### If the build shows CS8802 / "Xunit could not be found" / "Sim.Core.csproj does not exist"
-That means Godot was opened on a copy of the client files placed at the repo root (or anywhere other than
-`src/Client.Godot`). Keep the repo layout intact and import exactly `src/Client.Godot/project.godot`. Delete any stray
-`Syndicate.Client.csproj`, `project.godot`, `Main.tscn` and `.godot` folder from the repo root. The csproj now compiles only
-its own folder's `*.cs`, but its `../Sim.Core` reference still needs the real layout.
+Keys: `1` belt, `2` source, `3` sink, `4` splitter, `5` processor, `6` eraser. `R` rotates the ghost, `T` rotates the building under
+the cursor. Left click or drag places, right click removes. WASD pans, mouse wheel zooms, arrow keys move your avatar,
+Esc returns to the menu. The HUD shows tick, server tick, buffered batches, stalls, ping, the latest hash check, and a
+desync report path if one happens. Sessions are recorded to `sessions/` and desync reports go to `diag/` under Godot's user data folder.
 
-### If Godot says "Cannot instantiate C# script ... associated class could not be found"
-That means no built assembly was loaded. Godot expects the project file to be named after `project/assembly_name`, so it is
-`Syndicate.Client.csproj`. After importing: close the project, delete the `.godot` folder inside `src/Client.Godot`, reopen it,
-click the hammer (Build) at the top right, and read the MSBuild panel at the bottom. A compile error there is the real cause.
+The client is deliberately not in `Syndicate.sln`, so `dotnet build` and CI keep working without Godot installed.
+CI builds it in a separate job (`dotnet build src/Client.Godot/Syndicate.Client.csproj`).
+
+## How it stays in sync
+- **Lockstep.** Only commands cross the network. The server collects them, puts them in order by tick and broadcasts a batch per tick.
+  Every machine runs the same `World.Step(commands)` and gets the same state. Input delay `D` (default 4 ticks) hides latency:
+  a command made at tick T runs at T + D.
+- **Join in progress.** The server sends `Welcome`, then the world as a compressed snapshot in chunks, then every batch since
+  the snapshot tick, then queues a `PlayerJoin` command. The new client's hashes are compared like everyone else's.
+- **Hash checks.** Every 60 ticks each client sends its state hash (with sub-hashes for tiles, entities, avatars, belts, rng and meta).
+  The server compares it with its own. A mismatch halts the session, tells everyone, and writes `desync-tick<N>.txt` naming
+  the first differing part.
+- **Failure handling.** A client more than 600 ticks behind is kicked. A disconnect becomes a `PlayerLeave` command.
+  Garbage, wrong protocol, wrong content hash, a full server and illegal command types are all rejected and counted, never trusted.
+- **Known limit.** A command in the same batch as its own `PlayerJoin` is dropped. Clients wait for `IsJoined` before acting.
+
+## Rules that protect determinism
+- `Sim.Core` depends on nothing but the .NET base library. No engine, network, clock, file or thread access.
+  A banned-API analyzer (`src/Sim.Core/BannedSymbols.txt`) fails the build on floats, `System.Math`, `Random`, clocks,
+  `Environment`, threads and tasks, `HashSet`, dictionary iteration, `GetHashCode`, file IO and sockets.
+- All state changes happen in `World.Step(commands)`. One call is one tick, 60 per second.
+- Commands are sorted by (player, seq) before applying, so arrival order never matters. A command's tick must equal the world tick,
+  and its seq must be higher than the player's last one. Invalid commands are dropped and counted, never thrown.
+- Players act only after the server issues `PlayerJoin` for their slot. Joins and leaves are commands in the ordered stream.
+- State is hashed through the same canonical writer used for saves (little-endian, no padding), with FNV-1a 64.
+- Numbers are `Fx` (Q16.16 integers). Randomness is PCG32 with one stream per system.
+- Belts have two lanes of four slots and a shared step every 8 ticks. **Belts update in entity-index order**, which is
+  deterministic but means a line placed upstream-first moves a little slower than one placed downstream-first.
+- Content (`data/content.json`) is part of the simulation: ids are positions in the file, and clients and server compare the
+  content hash at join. Changing the file on purpose changes the golden replay (below).
+
+## Cross-platform check: the golden replay
+`tests/golden/golden.replay` is one recorded session that every machine replays in the tests. CI does this on Windows and Linux,
+so a platform difference in the simulation fails the build. The tests pass without checking anything until the file exists.
+Record it once, then commit it:
+```
+dotnet run -c Release --project src/Sim.Tools -- soak --minutes 3 --players 3 --join-at-minute 1 --replay tests/golden/golden.replay
+```
+Record it again whenever simulation rules or `data/content.json` change on purpose. The test names the first tick and part of the
+state that differs, and says when the content hash is the reason.
+
+## Verifying the analyzer
+Add this line inside any method in `src/Sim.Core` and `dotnet build` must fail with `RS0030` (banned API: System.Single):
+```csharp
+float x = 1.5f;
+```
+Remove it again. The exit review procedure (`docs/M0-EXIT-REVIEW.md`) also describes a mutation check for the tests.
+
+## M0 status (spec section 11)
+- [x] 1. Skeleton: solution, projects, CI (Linux and Windows, Debug and Release), banned-API analyzer
+- [x] 2. Foundations: `Fx`, PCG32, canonical writer and reader, FNV-1a state hash
+- [x] 3. World and commands: chunks, entity pools, `Step`, command ordering and validation, avatars, sub-hashed state hash
+- [x] 4. Belts, source, sink, splitter
+- [x] 5. Offline Godot viewer
+- [x] 6. Processor machine, recipes, content loader and content hash
+- [x] 7. Save, load, replay (`Snapshot`, `ReplayWriter`, `ReplayRunner`)
+- [x] 8. Lockstep server and client (memory and TCP transports)
+- [x] 9. Join in progress and hash checks
+- [x] 10. Bots, soak and benchmark
+- [ ] 11. Exit review: run it and record the results in `docs/M0-EXIT-REVIEW.md`
+
+Everything through step 10 is written. Steps 7 to 10 and the client rewrite were written without a compiler, so the first
+`dotnet build` may report a few errors, and a few tests may need their timing assumptions adjusted. Fix those first.
 
 ## VS Code setup
-1. Install **VS Code**, the **.NET 8 and .NET 10 SDKs** and **Godot 4.8 .NET**. Check with `dotnet --list-sdks`.
+1. Install **VS Code**, the **.NET 8 runtime and .NET 10 SDK** and **Godot 4.8 .NET**.
 2. File, Open Folder, pick the repo root (the folder with `Syndicate.sln`). Accept the recommended extensions
-   (C# Dev Kit and godot-tools).
-3. Edit `.vscode/settings.json` and `.vscode/launch.json`: set the Godot executable path to where you put it.
-4. Ctrl+Shift+B builds the sim, and the test task runs `dotnet test`. Run and Debug has "Sim.Tools demo".
-5. Godot: in Godot, Editor, Editor Settings, Dotnet, Editor, set External Editor to Visual Studio Code, so double-clicking a
-   script opens it in VS Code. Keep Godot open for the project (`src/Client.Godot`) and run the client with F5 there, or via
-   the "Godot client (play)" launch profile.
-6. Sim.Core stays net8.0 and the client is net10.0. Both build with the .NET 10 SDK, pinned in the root `global.json`.
+   (C# Dev Kit, C#, godot-tools, EditorConfig).
+3. Set the Godot executable path in `.vscode/settings.json` and `.vscode/launch.json`.
+4. Ctrl+Shift+B builds the solution, the test task runs `dotnet test`. Run and Debug has launch profiles for the server, a bot,
+   a short soak, the quick exit review, and the Godot client (play, or join localhost).
+5. In Godot, Editor, Editor Settings, Dotnet, Editor, set External Editor to Visual Studio Code, so double-clicking a script opens it there.
 
-## Step 6: processor and content data
-- `Processor` is a 2x2 building. Items from a belt or source pointing at any of its tiles go into its input buffer (max 8).
-  Each batch takes exactly the recipe's tick count. Finished product waits in an output buffer (max 8) and is pushed onto the
-  first tile along its facing edge, one item per tick, alternating lanes. A full output buffer stops it (`BlockedOutput`).
-- Status (`World.GetMachineStatus`): `Working`, `StarvedInput`, `BlockedOutput`, `Idle` (no recipe). The Godot viewer colours the
-  machine green, yellow or red and shows `input > output` plus a progress bar.
-- `ConfigureMachine` command switches the recipe (must belong to that machine; clears the buffers).
-- `data/content.json` is loaded by `Syndicate.Content.ContentLoader`. Ids are positions in the file, starting at 1. Bad data throws
-  `ContentException` with a message naming the field. `ContentData.Hash` is a canonical hash of the meaning of the data
-  (formatting, comments and key order do not matter); clients will compare it at join (step 9).
-- Viewer keys changed: 5 = processor, 6 = eraser. Place source -> processor -> belts -> sink and watch the status colours.
-- Expected: `dotnet test` now runs 62 tests plus 1 skipped (16 new: 10 in `ProcessorTests`, 6 in `ContentTests`).
+## Troubleshooting
+**`NETSDK1045` or `MSB4062 ... System.Runtime 10.0.0.0`.** The repo builds with the .NET 10 SDK (root `global.json`) while
+Sim.Core and the tests target net8.0. Check that `dotnet --list-sdks` shows a 10.x SDK. In VS Code the tasks clear the
+`CustomAfterMicrosoftCommonTargets` variables that C# Dev Kit injects, which is the cause of the MSB4062 error. If you run
+`dotnet build` in a VS Code terminal and see it, run it from a normal terminal or use the tasks.
+
+**`CS8802`, "Xunit could not be found" or "Sim.Core.csproj does not exist" when Godot builds.** Godot was opened on files
+copied outside `src/Client.Godot`. Import exactly `src/Client.Godot/project.godot` and delete any stray `Syndicate.Client.csproj`,
+`project.godot`, `Main.tscn` or `.godot` folder in the repo root.
+
+**"Cannot instantiate C# script ... associated class could not be found".** No built assembly was loaded. Close the project,
+delete the `.godot` folder inside `src/Client.Godot`, reopen it, click the hammer (Build) and read the MSBuild panel.
+A compile error there is the real cause.
+
+**Tests that rely on the clock.** `TcpSessionTests` use real loopback sockets and a short real-time loop. If one fails on a very
+slow machine, run it again alone before suspecting the code.
+
+**`bench` fails the budget in Debug.** Use `-c Release`. The 8 ms budget is for the worst single tick of the optimised build.

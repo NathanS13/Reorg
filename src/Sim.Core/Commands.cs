@@ -9,7 +9,7 @@ public enum CommandType : byte
     PlaceBuilding = 1,    // P0 = building type, P1 = x, P2 = y, P3 = rotation
     RemoveBuilding = 2,   // P0 = entity index, P1 = entity generation
     RotateBuilding = 3,   // P0 = entity index, P1 = entity generation, P2 = rotation
-    ConfigureMachine = 4, // P0 = entity index, P1 = entity generation, P2 = recipe id   (M0 step 6)
+    ConfigureMachine = 4, // P0 = entity index, P1 = entity generation, P2 = recipe id
     MoveAvatar = 5,       // P0 = direction x, P1 = direction y (clamped to -1..1)
 
     // Server-issued only (Player must be World.ServerPlayer). They keep joins and leaves inside the ordered stream.

@@ -84,7 +84,13 @@ public sealed class Fnv1a64Sink : CanonSink
     }
 }
 
-/// <summary>Reads the canonical format. Reading past the end throws InvalidDataException.</summary>
+/// <summary>Thrown when a read runs past the end of the data. A truncated file or packet, as opposed to a corrupt one.</summary>
+public sealed class EndOfDataException : InvalidDataException
+{
+    public EndOfDataException() : base("Unexpected end of canonical data") { }
+}
+
+/// <summary>Reads the canonical format. Reading past the end throws <see cref="EndOfDataException"/>.</summary>
 public sealed class CanonReader
 {
     private readonly byte[] _data;
@@ -99,10 +105,11 @@ public sealed class CanonReader
     }
 
     public int Remaining => _end - _pos;
+    public int Position => _pos;
 
     private void Need(int n)
     {
-        if (n > _end - _pos) throw new InvalidDataException("Unexpected end of canonical data");
+        if (n > _end - _pos) throw new EndOfDataException();
     }
 
     public byte ReadU8() { Need(1); return _data[_pos++]; }
@@ -129,4 +136,14 @@ public sealed class CanonReader
     public ulong ReadU64() { ulong lo = ReadU32(); ulong hi = ReadU32(); return lo | (hi << 32); }
     public long ReadI64() => unchecked((long)ReadU64());
     public Fx ReadFx() => Fx.FromRaw(ReadI32());
+
+    public byte[] ReadBytes(int count)
+    {
+        if (count < 0) throw new InvalidDataException("negative length");
+        Need(count);
+        var r = new byte[count];
+        Array.Copy(_data, _pos, r, 0, count);
+        _pos += count;
+        return r;
+    }
 }

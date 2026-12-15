@@ -1,8 +1,18 @@
+# build output
 bin/
 obj/
+TestResults/
 *.user
 .vs/
-*.replay
+
+# Godot
 .godot/
 .mono/
 *.import
+
+# runtime output of the server, bots and tools
+diag/
+sessions/
+*.replay
+# the one recording that the cross-platform determinism test replays
+!tests/golden/golden.replay

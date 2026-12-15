@@ -10,5 +10,10 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Sim.Core/Sim.Core.csproj" />
+    <ProjectReference Include="../../src/Sim.Content/Sim.Content.csproj" />
+    <ProjectReference Include="../../src/Net.Lockstep/Net.Lockstep.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../data/content.json" Link="data/content.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

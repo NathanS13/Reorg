@@ -1,4 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><RootNamespace>Syndicate.Net</RootNamespace></PropertyGroup>
-  <ItemGroup><ProjectReference Include="../Sim.Core/Sim.Core.csproj" /></ItemGroup>
+  <PropertyGroup>
+    <RootNamespace>Syndicate.Net</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Sim.Core/Sim.Core.csproj" />
+    <InternalsVisibleTo Include="Net.Lockstep.Tests" />
+  </ItemGroup>
 </Project>

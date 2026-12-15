@@ -2,169 +2,6 @@ using System;
 
 namespace Syndicate.Sim;
 
-/// <summary>Static description of a building type. Loaded by Sim.Content later; hard-coded in tests for now.</summary>
-public enum BuildingKind : byte
-{
-    Inert = 0,
-    Belt = 1,      // one tile, rotation = flow direction
-    Source = 2,    // one tile, rotation = output direction, Param = ticks between emissions
-    Sink = 3,      // one tile, accepts items from any belt that points at it and counts them
-    Splitter = 4,  // two tiles side by side across the flow, rotation = flow direction
-    Processor = 5, // 2x2 machine, rotation = output side, Param = default recipe id (see Machines.cs)
-}
-
-/// <summary>Item ids. An item in a belt slot is (type | variant << 8); 0 means empty.</summary>
-public static class Item
-{
-    public const int Raw = 1;
-    public const int Product = 2;
-    public static int TypeOf(int item) => item & 0xFF;
-    public static int VariantOf(int item) => (item >> 8) & 0xFF;
-}
-
-public readonly struct BuildingDef
-{
-    public readonly ushort Id;       // 0 is reserved: "no such building"
-    public readonly byte Width;
-    public readonly byte Height;
-    public readonly bool Rotatable;
-    public readonly BuildingKind Kind;
-    public readonly int Param;
-
-    public BuildingDef(ushort id, byte width, byte height, bool rotatable, BuildingKind kind = BuildingKind.Inert, int param = 0)
-    {
-        Id = id; Width = width; Height = height; Rotatable = rotatable; Kind = kind; Param = param;
-    }
-}
-
-/// <summary>Struct-of-arrays entity storage. Lowest free index is always reused first, so ids come out identical on every client.</summary>
-public sealed class EntityPool
-{
-    private int[] _gen;
-    private bool[] _alive;
-    private ushort[] _type;
-    private int[] _x, _y;
-    private byte[] _rot;
-    private int[] _a, _b;     // per-entity state words: source cooldown / splitter toggle / sink count, and a second word
-    private int _highWater;   // indices >= this were never used
-    private int _hint;        // every index below this is alive
-    public int AliveCount { get; private set; }
-
-    public EntityPool(int capacity = 64)
-    {
-        _gen = new int[capacity]; _alive = new bool[capacity]; _type = new ushort[capacity];
-        _x = new int[capacity]; _y = new int[capacity]; _rot = new byte[capacity];
-        _a = new int[capacity]; _b = new int[capacity];
-    }
-
-    /// <summary>One past the highest index ever used. Iterate 0 .. HighWater-1 and skip dead slots.</summary>
-    public int HighWater => _highWater;
-
-    public bool IsAlive(int index) => (uint)index < (uint)_highWater && _alive[index];
-    public bool IsValid(EntityId id) => IsAlive(id.Index) && _gen[id.Index] == id.Generation;
-    public EntityId IdOf(int index) => new(index, _gen[index]);
-    public ushort TypeOf(int index) => _type[index];
-    public int XOf(int index) => _x[index];
-    public int YOf(int index) => _y[index];
-    public byte RotOf(int index) => _rot[index];
-    public void SetRot(int index, byte rot) => _rot[index] = rot;
-    public int GetA(int index) => _a[index];
-    public void SetA(int index, int v) => _a[index] = v;
-    public int GetB(int index) => _b[index];
-    public void SetB(int index, int v) => _b[index] = v;
-
-    public EntityId Create(ushort type, int x, int y, byte rot)
-    {
-        int i = _hint;
-        while (i < _highWater && _alive[i]) i++;
-        if (i == _highWater)
-        {
-            if (i == _gen.Length) Grow();
-            _gen[i] = 1; // fresh slot
-            _highWater++;
-        }
-        _alive[i] = true; _type[i] = type; _x[i] = x; _y[i] = y; _rot[i] = rot; _a[i] = 0; _b[i] = 0;
-        _hint = i + 1;
-        AliveCount++;
-        return new EntityId(i, _gen[i]);
-    }
-
-    public bool Destroy(EntityId id)
-    {
-        if (!IsValid(id)) return false;
-        _alive[id.Index] = false;
-        _gen[id.Index]++;
-        if (id.Index < _hint) _hint = id.Index;
-        AliveCount--;
-        return true;
-    }
-
-    private void Grow()
-    {
-        int n = _gen.Length * 2;
-        Array.Resize(ref _gen, n); Array.Resize(ref _alive, n); Array.Resize(ref _type, n);
-        Array.Resize(ref _x, n); Array.Resize(ref _y, n); Array.Resize(ref _rot, n); Array.Resize(ref _a, n); Array.Resize(ref _b, n);
-    }
-
-    public void WriteState(CanonSink s)
-    {
-        s.WriteI32(_highWater);
-        for (int i = 0; i < _highWater; i++)
-        {
-            s.WriteI32(_gen[i]);
-            s.WriteBool(_alive[i]);
-            if (_alive[i]) { s.WriteU16(_type[i]); s.WriteI32(_x[i]); s.WriteI32(_y[i]); s.WriteU8(_rot[i]); s.WriteI32(_a[i]); s.WriteI32(_b[i]); }
-        }
-    }
-}
-
-/// <summary>Per-player debug avatars. Movement is intent (direction), applied every tick by the avatar system.</summary>
-public sealed class Avatars
-{
-    public const int MaxPlayers = 5;
-    public readonly bool[] Active = new bool[MaxPlayers];
-    public readonly Fx[] X = new Fx[MaxPlayers];
-    public readonly Fx[] Y = new Fx[MaxPlayers];
-    public readonly sbyte[] Dx = new sbyte[MaxPlayers];
-    public readonly sbyte[] Dy = new sbyte[MaxPlayers];
-
-    public void WriteState(CanonSink s)
-    {
-        for (int i = 0; i < MaxPlayers; i++)
-        {
-            s.WriteBool(Active[i]);
-            s.WriteFx(X[i]); s.WriteFx(Y[i]); s.WriteI8(Dx[i]); s.WriteI8(Dy[i]);
-        }
-    }
-}
-
-public readonly struct WorldHash : IEquatable<WorldHash>
-{
-    public readonly ulong Full, Tiles, Entities, Avatars, Belts, Rng, Meta;
-
-    public WorldHash(ulong full, ulong tiles, ulong entities, ulong avatars, ulong belts, ulong rng, ulong meta)
-    {
-        Full = full; Tiles = tiles; Entities = entities; Avatars = avatars; Belts = belts; Rng = rng; Meta = meta;
-    }
-
-    /// <summary>Name of the first sub-hash that differs, or null if all match. Used by desync diagnostics.</summary>
-    public string? FirstDifference(WorldHash o)
-    {
-        if (Tiles != o.Tiles) return "tiles";
-        if (Entities != o.Entities) return "entities";
-        if (Avatars != o.Avatars) return "avatars";
-        if (Belts != o.Belts) return "belts";
-        if (Rng != o.Rng) return "rng";
-        if (Meta != o.Meta) return "meta";
-        return null;
-    }
-
-    public bool Equals(WorldHash o) => Full == o.Full && Tiles == o.Tiles && Entities == o.Entities && Avatars == o.Avatars && Belts == o.Belts && Rng == o.Rng && Meta == o.Meta;
-    public override bool Equals(object? obj) => obj is WorldHash h && Equals(h);
-    public override int GetHashCode() => (int)Full;
-    public override string ToString() => Full.ToString("X16");
-}
-
 /// <summary>
 /// The whole simulation. The only way state changes is <see cref="Step"/>: one call is one tick.
 /// No clocks, no IO, no floats. Everything here must produce identical results on every machine.
@@ -237,7 +74,7 @@ public sealed partial class World
 
     private bool FootprintFree(int x, int y, int w, int h, int ignoreEntity)
     {
-        if (x < 0 || y < 0 || x + w > Width || y + h > Height) return false;
+        if (x < 0 || y < 0 || x > Width - w || y > Height - h) return false; // written so huge coordinates cannot overflow
         for (int j = 0; j < h; j++)
             for (int i = 0; i < w; i++)
             {
@@ -278,6 +115,7 @@ public sealed partial class World
         Tick++;
     }
 
+    // Validates one command and applies it. Returns false (and changes nothing) when the command is invalid.
     private bool TryApply(in Command c)
     {
         if (c.Tick != Tick) return false;
@@ -299,6 +137,7 @@ public sealed partial class World
             {
                 if (Avatars.Active[slot]) return false;
                 Avatars.Active[slot] = true;
+                _lastSeq[slot] = 0; // a new occupant of the slot starts a fresh sequence; the server numbers commands per connection
                 Avatars.X[slot] = Fx.FromInt(Width / 2);
                 Avatars.Y[slot] = Fx.FromInt(Height / 2);
                 Avatars.Dx[slot] = 0; Avatars.Dy[slot] = 0;

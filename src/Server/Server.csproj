@@ -2,10 +2,12 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>Syndicate.Server</RootNamespace>
+    <AssemblyName>Server</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Sim.Core/Sim.Core.csproj" />
     <ProjectReference Include="../Sim.Content/Sim.Content.csproj" />
     <ProjectReference Include="../Net.Lockstep/Net.Lockstep.csproj" />
+    <Compile Include="../Shared/Args.cs" Link="Args.cs" />
   </ItemGroup>
 </Project>

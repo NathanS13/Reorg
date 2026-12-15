@@ -13,5 +13,9 @@
   <ItemGroup>
     <Compile Include="*.cs" />
     <ProjectReference Include="../Sim.Core/Sim.Core.csproj" />
+    <ProjectReference Include="../Sim.Content/Sim.Content.csproj" />
+    <ProjectReference Include="../Net.Lockstep/Net.Lockstep.csproj" />
+    <!-- The client reads the same game data file as the server and the tools. Embedding it means a client can never run with a stale copy. -->
+    <EmbeddedResource Include="../../data/content.json" LogicalName="content.json" />
   </ItemGroup>
 </Project>
