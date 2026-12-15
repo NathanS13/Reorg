@@ -1,0 +1,21 @@
+T:System.Single;Simulation code must not use float. Use Fx (Q16.16 fixed point).
+T:System.Double;Simulation code must not use double. Use Fx (Q16.16 fixed point).
+T:System.Decimal;Simulation code must not use decimal. Use Fx or integers.
+T:System.Math;Use integer helpers or Fx. System.Math has float-based members.
+T:System.MathF;Floating point is banned in Sim.Core.
+T:System.Random;Use Pcg32 seeded from the world seed.
+T:System.DateTime;No clocks in the simulation. Time is the tick counter.
+T:System.DateTimeOffset;No clocks in the simulation. Time is the tick counter.
+T:System.Diagnostics.Stopwatch;No clocks in the simulation.
+T:System.Environment;The simulation must not read the environment.
+M:System.Guid.NewGuid;Non-deterministic. Ids come from entity pools.
+T:System.Threading.Thread;The simulation is single threaded.
+T:System.Threading.Tasks.Task;The simulation is single threaded.
+T:System.Threading.Tasks.Parallel;The simulation is single threaded.
+T:System.Collections.Generic.HashSet`1;Iteration order is not deterministic. Use sorted or index-ordered arrays.
+M:System.Collections.Generic.Dictionary`2.GetEnumerator;Dictionary iteration order is not part of the contract. Use index-ordered arrays.
+P:System.Collections.Generic.Dictionary`2.Keys;Dictionary iteration order is not part of the contract.
+P:System.Collections.Generic.Dictionary`2.Values;Dictionary iteration order is not part of the contract.
+M:System.Object.GetHashCode;GetHashCode must not influence state. Use the canonical hash.
+T:System.IO.File;No file access in the simulation. Use the canonical writer and let the host do IO.
+T:System.Net.Sockets.Socket;No networking in the simulation.

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Syndicate.Server</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Sim.Core/Sim.Core.csproj" />
+    <ProjectReference Include="../Sim.Content/Sim.Content.csproj" />
+    <ProjectReference Include="../Net.Lockstep/Net.Lockstep.csproj" />
+  </ItemGroup>
+</Project>

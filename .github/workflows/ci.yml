@@ -1,0 +1,19 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  build-test:
+    # Determinism tests run on both operating systems, as the M0 spec requires.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        config: [Debug, Release]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet build -c ${{ matrix.config }}
+      - run: dotnet test -c ${{ matrix.config }} --no-build
+      - run: dotnet run -c ${{ matrix.config }} --project src/Sim.Tools -- demo 1800 7

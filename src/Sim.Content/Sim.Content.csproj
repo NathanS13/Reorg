@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>Syndicate.Content</RootNamespace></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Sim.Core/Sim.Core.csproj" /></ItemGroup>
+</Project>

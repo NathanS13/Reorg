@@ -1,0 +1,20 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Sim.Tools demo",
+      "type": "coreclr", "request": "launch", "preLaunchTask": "build sim",
+      "program": "dotnet",
+      "args": ["run", "--no-build", "--project", "src/Sim.Tools", "--", "demo"],
+      "cwd": "${workspaceFolder}", "console": "integratedTerminal"
+    },
+    {
+      "name": "Godot client (play)",
+      "type": "godot-mono", "request": "launch",
+      "mode": "executable",
+      "executable": "C:\\Godot\\Godot_v4.8-stable_mono_win64.exe",
+      "executableArguments": ["--path", "${workspaceFolder}/src/Client.Godot"],
+      "preLaunchTask": "build client"
+    }
+  ]
+}

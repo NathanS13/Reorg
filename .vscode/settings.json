@@ -1,0 +1,7 @@
+{
+  "dotnet.defaultSolution": "Syndicate.sln",
+  "files.exclude": { "**/bin": true, "**/obj": true, "**/.godot": true },
+  "godotTools.editorPath.godot4": "C:\\dev\\Godot_v4.8-stable_mono_win64\\Godot_v4.8-stable_mono_win64",
+  "godotTools.lsp.headless": false,
+  "omnisharp.enableRoslynAnalyzers": true
+}

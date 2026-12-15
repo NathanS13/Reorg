@@ -1,0 +1,15 @@
+{
+  "items": [
+    { "id": "raw_material", "stack": 50 },
+    { "id": "product", "stack": 50 }
+  ],
+  "buildings": [
+    { "id": "processor", "size": [2, 2], "inputPort": [0, 0], "outputPort": [1, 1] }
+  ],
+  "recipes": [
+    { "id": "process_basic", "machine": "processor",
+      "inputs": [ { "item": "raw_material", "count": 2 } ],
+      "outputs": [ { "item": "product", "count": 1 } ],
+      "ticks": 120 }
+  ]
+}
