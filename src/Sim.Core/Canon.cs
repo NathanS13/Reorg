@@ -127,7 +127,12 @@ public sealed class CanonReader
 
     public byte ReadU8() { Need(1); return _data[_pos++]; }
     public sbyte ReadI8() => unchecked((sbyte)ReadU8());
-    public bool ReadBool() => ReadU8() != 0;
+    public bool ReadBool()
+    {
+        byte b = ReadU8();
+        if (b > 1) throw new InvalidDataException("invalid boolean byte " + b); // strict, so a corrupted flag cannot hash the same as a valid one
+        return b == 1;
+    }
 
     public ushort ReadU16()
     {
