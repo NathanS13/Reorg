@@ -1,9 +1,9 @@
 using System;
 using System.IO;
-using Syndicate.Sim;
+using Reorg.Sim;
 using Xunit;
 
-namespace Syndicate.Determinism.Tests;
+namespace Reorg.Determinism.Tests;
 
 /// <summary>
 /// Cross-platform determinism: a session recorded once is replayed on every machine and operating system that runs the tests,

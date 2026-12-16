@@ -1,10 +1,10 @@
 using System;
 using System.IO;
-using Syndicate.Content;
-using Syndicate.Sim;
+using Reorg.Content;
+using Reorg.Sim;
 using Xunit;
 
-namespace Syndicate.Sim.Tests;
+namespace Reorg.Sim.Tests;
 
 public class ContentTests
 {

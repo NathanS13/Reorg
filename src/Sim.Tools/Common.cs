@@ -1,8 +1,8 @@
-using Syndicate.Cli;
-using Syndicate.Content;
-using Syndicate.Net;
+using Reorg.Cli;
+using Reorg.Content;
+using Reorg.Net;
 
-namespace Syndicate.Tools;
+namespace Reorg.Tools;
 
 internal static class Common
 {

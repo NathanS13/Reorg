@@ -1,6 +1,6 @@
 using System;
 
-namespace Syndicate.Sim;
+namespace Reorg.Sim;
 
 /// <summary>One recipe: consumes <see cref="InputCount"/> of one item, produces <see cref="OutputCount"/> of another over <see cref="Ticks"/> ticks.</summary>
 public readonly struct RecipeDef

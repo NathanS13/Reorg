@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <RootNamespace>Syndicate.Tools</RootNamespace>
+    <RootNamespace>Reorg.Tools</RootNamespace>
     <AssemblyName>Sim.Tools</AssemblyName>
   </PropertyGroup>
   <ItemGroup>

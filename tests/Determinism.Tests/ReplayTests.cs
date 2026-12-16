@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.IO;
-using Syndicate.Sim;
+using Reorg.Sim;
 using Xunit;
 
-namespace Syndicate.Determinism.Tests;
+namespace Reorg.Determinism.Tests;
 
 /// <summary>Exit criterion 3: a recorded session replays to the identical state hash.</summary>
 public class ReplayTests

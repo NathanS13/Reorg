@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using Syndicate.Content;
-using Syndicate.Sim;
+using Reorg.Content;
+using Reorg.Sim;
 
-namespace Syndicate.Tools.Commands;
+namespace Reorg.Tools.Commands;
 
 internal sealed class BenchSettings
 {

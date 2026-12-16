@@ -1,8 +1,8 @@
 using System;
-using Syndicate.Sim;
+using Reorg.Sim;
 using Xunit;
 
-namespace Syndicate.Sim.Tests;
+namespace Reorg.Sim.Tests;
 
 public class FxTests
 {

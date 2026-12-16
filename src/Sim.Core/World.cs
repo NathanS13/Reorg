@@ -1,6 +1,6 @@
 using System;
 
-namespace Syndicate.Sim;
+namespace Reorg.Sim;
 
 /// <summary>
 /// The whole simulation. The only way state changes is <see cref="Step"/>: one call is one tick.

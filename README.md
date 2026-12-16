@@ -1,4 +1,4 @@
-# Syndicate (working title)
+# Reorg (working title)
 
 Top-down factory / crime-empire game, co-op first. This repo is milestone **M0: the deterministic lockstep core**:
 a simulation that gives identical results on every machine, a server and client that keep four or five players in step,
@@ -13,8 +13,8 @@ below refer to the M0 spec.
 
 ## Quick start
 ```
-dotnet build Syndicate.sln
-dotnet test Syndicate.sln                                  # 140 tests, a few of them take several seconds
+dotnet build Reorg.sln
+dotnet test Reorg.sln                                  # 140 tests, a few of them take several seconds
 dotnet run -c Release --project src/Sim.Tools -- exit-review --quick
 ```
 Use `-c Release` for anything timing related (`bench`, `exit-review`, long soaks). Debug builds are several times slower.
@@ -60,7 +60,7 @@ Try it on one machine: start the server, then run `bot --minutes 2` in two more 
 
 ### Godot client
 Open Godot, Import, pick `src/Client.Godot/project.godot`, press F5. If your Godot is not exactly 4.8.0, change the version in
-`Syndicate.Client.csproj` (`Godot.NET.Sdk/4.8.0`). The menu has three modes:
+`Reorg.Client.csproj` (`Godot.NET.Sdk/4.8.0`). The menu has three modes:
 - **Offline**: an in-process server and one client, with a demo factory. Space pauses.
 - **Host**: the same, plus a TCP listener (default port 7777) so others can join you.
 - **Join**: connect to `host:port`.
@@ -72,8 +72,8 @@ the cursor. Left click or drag places, right click removes. WASD pans, mouse whe
 Esc returns to the menu. The HUD shows tick, server tick, buffered batches, stalls, ping, the latest hash check, and a
 desync report path if one happens. Sessions are recorded to `sessions/` and desync reports go to `diag/` under Godot's user data folder.
 
-The client is deliberately not in `Syndicate.sln`, so `dotnet build` and CI keep working without Godot installed.
-CI builds it in a separate job (`dotnet build src/Client.Godot/Syndicate.Client.csproj`).
+The client is deliberately not in `Reorg.sln`, so `dotnet build` and CI keep working without Godot installed.
+CI builds it in a separate job (`dotnet build src/Client.Godot/Reorg.Client.csproj`).
 
 ## How it stays in sync
 - **Lockstep.** Only commands cross the network. The server collects them, puts them in order by tick and broadcasts a batch per tick.
@@ -138,7 +138,7 @@ Step 11 is partly done: all six exit criteria pass (full run on Windows, replay 
 
 ## VS Code setup
 1. Install **VS Code**, the **.NET 8 runtime and .NET 10 SDK** and **Godot 4.8 .NET**.
-2. File, Open Folder, pick the repo root (the folder with `Syndicate.sln`). Accept the recommended extensions
+2. File, Open Folder, pick the repo root (the folder with `Reorg.sln`). Accept the recommended extensions
    (C# Dev Kit, C#, godot-tools, EditorConfig).
 3. Set the Godot executable path in `.vscode/settings.json` and `.vscode/launch.json`.
 4. Ctrl+Shift+B builds the solution, the test task runs `dotnet test`. Run and Debug has launch profiles for the server, a bot,
@@ -152,7 +152,7 @@ Sim.Core and the tests target net8.0. Check that `dotnet --list-sdks` shows a 10
 `dotnet build` in a VS Code terminal and see it, run it from a normal terminal or use the tasks.
 
 **`CS8802`, "Xunit could not be found" or "Sim.Core.csproj does not exist" when Godot builds.** Godot was opened on files
-copied outside `src/Client.Godot`. Import exactly `src/Client.Godot/project.godot` and delete any stray `Syndicate.Client.csproj`,
+copied outside `src/Client.Godot`. Import exactly `src/Client.Godot/project.godot` and delete any stray `Reorg.Client.csproj`,
 `project.godot`, `Main.tscn` or `.godot` folder in the repo root.
 
 **"Cannot instantiate C# script ... associated class could not be found".** No built assembly was loaded. Close the project,

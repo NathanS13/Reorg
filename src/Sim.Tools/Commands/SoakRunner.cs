@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using Syndicate.Content;
-using Syndicate.Net;
-using Syndicate.Sim;
+using Reorg.Content;
+using Reorg.Net;
+using Reorg.Sim;
 
-namespace Syndicate.Tools.Commands;
+namespace Reorg.Tools.Commands;
 
 internal sealed class SoakSettings
 {

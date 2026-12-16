@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace Syndicate.Sim;
+namespace Reorg.Sim;
 
 /// <summary>
 /// Canonical binary output: explicit little-endian, no padding. Saves, snapshots, network packets and
@@ -91,7 +91,7 @@ public sealed class Fnv1a64Sink : CanonSink
 /// </summary>
 public static class EndOfData
 {
-    private const string Marker = "syndicate.end-of-data";
+    private const string Marker = "reorg.end-of-data";
 
     public static InvalidDataException Create()
     {

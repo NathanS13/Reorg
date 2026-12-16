@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace Syndicate.Sim;
+namespace Reorg.Sim;
 
 /// <summary>
 /// Save and load (M0 spec 4.5). A snapshot is the complete simulation state in the canonical format, followed by the full

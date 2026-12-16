@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using Syndicate.Sim;
+using Reorg.Sim;
 using Xunit;
 
-namespace Syndicate.Determinism.Tests;
+namespace Reorg.Determinism.Tests;
 
 public class ShuffleTests
 {

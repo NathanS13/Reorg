@@ -2,10 +2,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
-using Syndicate.Net;
+using Reorg.Net;
 using Xunit;
 
-namespace Syndicate.Net.Tests;
+namespace Reorg.Net.Tests;
 
 /// <summary>The same protocol over real loopback sockets, driven by a real (if impatient) loop.</summary>
 public class TcpSessionTests

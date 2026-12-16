@@ -1,10 +1,10 @@
 using System;
 using System.IO;
-using Syndicate.Net;
-using Syndicate.Sim;
+using Reorg.Net;
+using Reorg.Sim;
 using Xunit;
 
-namespace Syndicate.Net.Tests;
+namespace Reorg.Net.Tests;
 
 public class ClientTests
 {

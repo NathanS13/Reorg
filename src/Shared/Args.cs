@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace Syndicate.Cli;
+namespace Reorg.Cli;
 
 /// <summary>A command line the user got wrong. The message is meant to be shown as is.</summary>
 public sealed class ArgException : Exception

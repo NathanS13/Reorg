@@ -1,15 +1,15 @@
 using System;
 using System.IO;
-using Syndicate.Cli;
-using Syndicate.Content;
-using Syndicate.Tools.Commands;
+using Reorg.Cli;
+using Reorg.Content;
+using Reorg.Tools.Commands;
 
-namespace Syndicate.Tools;
+namespace Reorg.Tools;
 
 /// <summary>Console tools for the simulation (M0 spec section 8). One word picks the tool; everything after it is that tool's options.</summary>
 public static class Program
 {
-    private const string Usage = @"Syndicate simulation tools
+    private const string Usage = @"Reorg simulation tools
 
 Usage: Sim.Tools <command> [options]
 

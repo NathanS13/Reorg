@@ -1,6 +1,6 @@
 using System;
 
-namespace Syndicate.Sim;
+namespace Reorg.Sim;
 
 /// <summary>
 /// Signed Q16.16 fixed-point number stored in an int.

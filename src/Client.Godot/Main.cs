@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using Godot;
-using Syndicate.Content;
-using Syndicate.Net;
-using Syndicate.Sim;
+using Reorg.Content;
+using Reorg.Net;
+using Reorg.Sim;
 
-namespace Syndicate.Client;
+namespace Reorg.Client;
 
 /// <summary>
 /// The M0 client: a viewer and a build tool on top of the lockstep libraries. It contains no game rules. Every way of playing
@@ -122,7 +122,7 @@ public partial class Main : Node2D
         box.AddThemeConstantOverride("separation", 8);
         margin.AddChild(box);
 
-        box.AddChild(new Label { Text = "Syndicate  -  M0", HorizontalAlignment = HorizontalAlignment.Center });
+        box.AddChild(new Label { Text = "Reorg  -  M0", HorizontalAlignment = HorizontalAlignment.Center });
 
         var offline = new Button { Text = "Play offline (you are the only player)" };
         offline.Pressed += () => StartLocal(Mode.Offline, 0);

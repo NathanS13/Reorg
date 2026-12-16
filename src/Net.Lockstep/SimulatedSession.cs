@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Syndicate.Sim;
+using Reorg.Sim;
 
-namespace Syndicate.Net;
+namespace Reorg.Net;
 
 public sealed class SimClient
 {

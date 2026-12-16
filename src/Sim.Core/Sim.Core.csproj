@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <RootNamespace>Syndicate.Sim</RootNamespace>
+    <RootNamespace>Reorg.Sim</RootNamespace>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <!-- Banned-API violations fail the build (see BannedSymbols.txt). -->
     <WarningsAsErrors>$(WarningsAsErrors);RS0030</WarningsAsErrors>

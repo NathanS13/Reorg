@@ -4,7 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 
-namespace Syndicate.Net;
+namespace Reorg.Net;
 
 /// <summary>
 /// TCP with TCP_NODELAY (M0 spec 7.1). Each message is framed as a 4-byte little-endian length followed by the payload.

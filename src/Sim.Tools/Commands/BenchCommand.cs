@@ -1,8 +1,8 @@
 using System;
-using Syndicate.Cli;
-using Syndicate.Content;
+using Reorg.Cli;
+using Reorg.Content;
 
-namespace Syndicate.Tools.Commands;
+namespace Reorg.Tools.Commands;
 
 internal static class BenchCommand
 {

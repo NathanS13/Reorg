@@ -4,11 +4,11 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
-using Syndicate.Cli;
-using Syndicate.Content;
-using Syndicate.Sim;
+using Reorg.Cli;
+using Reorg.Content;
+using Reorg.Sim;
 
-namespace Syndicate.Tools.Commands;
+namespace Reorg.Tools.Commands;
 
 /// <summary>
 /// Measures the six M0 exit criteria (M0 spec section 1) in one run and prints PASS or FAIL for each. The two soaks run on a

@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using Syndicate.Sim;
+using Reorg.Sim;
 
-namespace Syndicate.Net;
+namespace Reorg.Net;
 
 public static class Protocol
 {

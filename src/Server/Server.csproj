@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <RootNamespace>Syndicate.Server</RootNamespace>
+    <RootNamespace>Reorg.Server</RootNamespace>
     <AssemblyName>Server</AssemblyName>
   </PropertyGroup>
   <ItemGroup>

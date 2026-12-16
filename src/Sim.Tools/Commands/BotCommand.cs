@@ -1,11 +1,11 @@
 using System;
 using System.Diagnostics;
 using System.Threading;
-using Syndicate.Cli;
-using Syndicate.Content;
-using Syndicate.Net;
+using Reorg.Cli;
+using Reorg.Content;
+using Reorg.Net;
 
-namespace Syndicate.Tools.Commands;
+namespace Reorg.Tools.Commands;
 
 /// <summary>One real-time bot player for a running server: the same bot the soak uses, over a real TCP connection.</summary>
 internal static class BotCommand

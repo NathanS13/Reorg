@@ -1,9 +1,9 @@
 using System;
 using System.IO;
-using Syndicate.Content;
-using Syndicate.Net;
+using Reorg.Content;
+using Reorg.Net;
 
-namespace Syndicate.Net.Tests;
+namespace Reorg.Net.Tests;
 
 internal static class NetKit
 {

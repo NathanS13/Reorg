@@ -1,4 +1,4 @@
-namespace Syndicate.Sim;
+namespace Reorg.Sim;
 
 /// <summary>What a building does. The simulation switches on this, never on the building's id or name.</summary>
 public enum BuildingKind : byte

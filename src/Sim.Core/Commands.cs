@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Syndicate.Sim;
+namespace Reorg.Sim;
 
 public enum CommandType : byte
 {

@@ -1,5 +1,5 @@
 
-namespace Syndicate.Net;
+namespace Reorg.Net;
 
 /// <summary>
 /// Turns real elapsed time into simulation steps for one <see cref="LockstepClient"/> (M0 spec section 9). Every host with a real

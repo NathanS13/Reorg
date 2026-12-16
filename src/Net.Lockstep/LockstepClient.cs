@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using Syndicate.Sim;
+using Reorg.Sim;
 
-namespace Syndicate.Net;
+namespace Reorg.Net;
 
 public enum ClientPhase
 {
@@ -149,8 +149,8 @@ public sealed class LockstepClient : IDisposable
         _chunks.Clear();
 
         // The bytes come from the network: whatever goes wrong while reading them is a bad snapshot, never a crash.
-        Syndicate.Sim.World world;
-        try { world = Syndicate.Sim.World.ReadSnapshot(SnapshotCodec.Decompress(compressed), _defs, _recipes); }
+        Reorg.Sim.World world;
+        try { world = Reorg.Sim.World.ReadSnapshot(SnapshotCodec.Decompress(compressed), _defs, _recipes); }
         catch (Exception e) when (e is not InvalidDataException) { throw new InvalidDataException("bad snapshot: " + e.Message, e); }
         if (world.Tick != _snapshotTick) throw new InvalidDataException("snapshot tick does not match its header");
         World = world;

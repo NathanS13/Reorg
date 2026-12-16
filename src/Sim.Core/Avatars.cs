@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace Syndicate.Sim;
+namespace Reorg.Sim;
 
 /// <summary>Per-player debug avatars. Movement is intent (direction), applied every tick by the avatar system.</summary>
 public sealed class Avatars

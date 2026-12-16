@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 
-namespace Syndicate.Sim;
+namespace Reorg.Sim;
 
 /// <summary>Writes canonical bytes to a stream through a buffer. The host owns the file; Sim.Core only sees a Stream.</summary>
 public sealed class StreamSink : CanonSink, IDisposable

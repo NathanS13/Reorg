@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Syndicate.Sim;
+using Reorg.Sim;
 
-namespace Syndicate.Net;
+namespace Reorg.Net;
 
 /// <summary>Building ids a bot needs. Net.Lockstep does not read content files, so the host fills this in.</summary>
 public sealed class BotKit

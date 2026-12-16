@@ -1,9 +1,9 @@
 using System.IO;
-using Syndicate.Net;
-using Syndicate.Sim;
+using Reorg.Net;
+using Reorg.Sim;
 using Xunit;
 
-namespace Syndicate.Net.Tests;
+namespace Reorg.Net.Tests;
 
 /// <summary>Whole sessions in one process on a virtual clock: a server, several bot clients and a laggy link.</summary>
 public class SessionTests

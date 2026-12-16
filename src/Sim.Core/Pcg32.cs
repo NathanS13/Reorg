@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Syndicate.Sim;
+namespace Reorg.Sim;
 
 /// <summary>PCG32 (XSH-RR). Matches the reference implementation: Seed(42, 54) starts 0xa15c02b7, 0x7b47f409, ...</summary>
 public struct Pcg32

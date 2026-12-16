@@ -1,9 +1,9 @@
 using System.IO;
-using Syndicate.Net;
-using Syndicate.Sim;
+using Reorg.Net;
+using Reorg.Sim;
 using Xunit;
 
-namespace Syndicate.Net.Tests;
+namespace Reorg.Net.Tests;
 
 /// <summary>Everything that should go wrong cleanly: bad peers, wrong data, divergence, lag and disconnects.</summary>
 public class FaultTests

@@ -2,8 +2,8 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
-    <RootNamespace>Syndicate.Client</RootNamespace>
-    <AssemblyName>Syndicate.Client</AssemblyName>
+    <RootNamespace>Reorg.Client</RootNamespace>
+    <AssemblyName>Reorg.Client</AssemblyName>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>

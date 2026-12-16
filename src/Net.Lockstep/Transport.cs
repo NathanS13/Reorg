@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using Syndicate.Sim;
+using Reorg.Sim;
 
-namespace Syndicate.Net;
+namespace Reorg.Net;
 
 /// <summary>
 /// A reliable, ordered, message-based connection (M0 spec 7.1). The lockstep code only ever sees this interface, so TCP can be

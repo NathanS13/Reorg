@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Syndicate.Content;
-using Syndicate.Sim;
+using Reorg.Content;
+using Reorg.Sim;
 
-namespace Syndicate.Determinism.Tests;
+namespace Reorg.Determinism.Tests;
 
 internal static class Helpers
 {

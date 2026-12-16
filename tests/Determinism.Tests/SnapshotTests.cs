@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.IO;
-using Syndicate.Sim;
+using Reorg.Sim;
 using Xunit;
 
-namespace Syndicate.Determinism.Tests;
+namespace Reorg.Determinism.Tests;
 
 /// <summary>Exit criterion 4: save, load, continue gives the same hashes as an uninterrupted run.</summary>
 public class SnapshotTests

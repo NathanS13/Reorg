@@ -4,10 +4,10 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
-using Syndicate.Net;
+using Reorg.Net;
 using Xunit;
 
-namespace Syndicate.Net.Tests;
+namespace Reorg.Net.Tests;
 
 public class MemoryTransportTests
 {

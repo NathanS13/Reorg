@@ -1,6 +1,6 @@
 using System;
 
-namespace Syndicate.Sim;
+namespace Reorg.Sim;
 
 public readonly struct WorldHash : IEquatable<WorldHash>
 {

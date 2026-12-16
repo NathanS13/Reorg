@@ -2,7 +2,7 @@
 
 M0 is done when all six criteria below pass on a real machine, the second-machine replay agrees, and the mutation check
 shows that the tests notice non-determinism. Everything here was written without a compiler or a test run, so the first job
-is `dotnet test Syndicate.sln`. Do not start the review until that is green.
+is `dotnet test Reorg.sln`. Do not start the review until that is green.
 
 ## 1. Run it
 
@@ -52,7 +52,7 @@ The tests are only useful if they fail when the simulation stops being determini
 **Mutation 2, hidden state outside the world (the tests must stop it).** In `World.cs` add a field
 `private static int _mutation;` and, in `Step` just before `RunSources();`, the line
 `if (++_mutation % 5000 == 0) RunSources();`. Every world in the process shares the counter, so two worlds that should stay in
-step drift apart (and a replay no longer matches the live run it recorded). `dotnet test Syndicate.sln` must fail in
+step drift apart (and a replay no longer matches the live run it recorded). `dotnet test Reorg.sln` must fail in
 `Determinism.Tests` (shuffle and replay tests) and in `Net.Lockstep.Tests` (sessions comparing clients). Remove the lines.
 
 Record below which tests failed. If a mutation does not make a test fail, that is a hole in the tests: add a test before closing M0.
@@ -74,7 +74,7 @@ Record below which tests failed. If a mutation does not make a test fail, that i
 
 ## 5. Sign-off
 
-- [ ] `dotnet test Syndicate.sln` green on Windows (Debug and Release)
+- [ ] `dotnet test Reorg.sln` green on Windows (Debug and Release)
 - [ ] CI green on Windows and Linux, including the golden replay
 - [x] `exit-review` full run: all six PASS (attach `docs/exit-review-results.md`)
 - [x] Replay checked on a second OS (WSL Ubuntu), same final hash

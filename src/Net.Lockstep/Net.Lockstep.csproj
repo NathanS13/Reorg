@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <RootNamespace>Syndicate.Net</RootNamespace>
+    <RootNamespace>Reorg.Net</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Sim.Core/Sim.Core.csproj" />

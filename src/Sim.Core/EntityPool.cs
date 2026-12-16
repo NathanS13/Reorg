@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace Syndicate.Sim;
+namespace Reorg.Sim;
 
 /// <summary>Struct-of-arrays entity storage. Lowest free index is always reused first, so ids come out identical on every client.</summary>
 public sealed class EntityPool

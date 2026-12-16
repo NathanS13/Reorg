@@ -1,6 +1,6 @@
 using System;
 
-namespace Syndicate.Sim;
+namespace Reorg.Sim;
 
 /// <summary>
 /// Slot-based belts, sources and sinks (M0 spec section 6).

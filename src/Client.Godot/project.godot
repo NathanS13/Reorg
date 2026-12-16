@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 
-config/name="Syndicate (M0)"
+config/name="Reorg (M0)"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.8", "C#", "GL Compatibility")
 
@@ -14,7 +14,7 @@ window/size/viewport_height=720
 
 [dotnet]
 
-project/assembly_name="Syndicate.Client"
+project/assembly_name="Reorg.Client"
 
 [rendering]
 

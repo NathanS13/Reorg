@@ -3,11 +3,11 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Sockets;
 using System.Threading;
-using Syndicate.Cli;
-using Syndicate.Content;
-using Syndicate.Net;
+using Reorg.Cli;
+using Reorg.Content;
+using Reorg.Net;
 
-namespace Syndicate.Server;
+namespace Reorg.Server;
 
 /// <summary>
 /// Headless lockstep server (M0 spec section 7). Orders player commands into ticks, broadcasts them and checks state hashes.
@@ -15,7 +15,7 @@ namespace Syndicate.Server;
 /// </summary>
 public static class Program
 {
-    private const string Usage = @"Syndicate headless server
+    private const string Usage = @"Reorg headless server
 
 Usage: Server [options]
   --port N            TCP port to listen on (default 7777)
@@ -111,7 +111,7 @@ Stop with Ctrl+C: the replay is closed properly first.";
         using var server = new LockstepServer(options);
         server.AddListener(listener); // the server closes it
 
-        Console.WriteLine("Syndicate server on port " + listener.Port + ", world " + chunksX + "x" + chunksY + " chunks, seed " + seed
+        Console.WriteLine("Reorg server on port " + listener.Port + ", world " + chunksX + "x" + chunksY + " chunks, seed " + seed
             + ", input delay " + delay + ", content hash " + content.Hash.ToString("X16"));
         Console.WriteLine(replayPath != null ? "Recording to " + Path.GetFullPath(replayPath) : "Not recording a replay.");
         Console.WriteLine("Press Ctrl+C to stop.");

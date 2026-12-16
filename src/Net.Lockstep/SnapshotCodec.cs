@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.IO.Compression;
 
-namespace Syndicate.Net;
+namespace Reorg.Net;
 
 /// <summary>Snapshots travel deflate-compressed, in chunks small enough to interleave with tick batches on a slow link.</summary>
 public static class SnapshotCodec

@@ -3,7 +3,7 @@
 Guidance for AI agents (and humans) working in this repo. Read README.md for the full picture; this file is the short version of what matters when changing code.
 
 ## Project
-Syndicate (working title): 2D top-down factory / crime-empire game, co-op first (4-5 players, one city per save, PC). Godot 4.8 .NET client, C#. Current milestone: **M0, the deterministic lockstep core** (spec: M0 Prototype Spec; exit criteria in `docs/M0-EXIT-REVIEW.md`).
+Reorg (working title): 2D top-down factory / crime-empire game, co-op first (4-5 players, one city per save, PC). Godot 4.8 .NET client, C#. Current milestone: **M0, the deterministic lockstep core** (spec: M0 Prototype Spec; exit criteria in `docs/M0-EXIT-REVIEW.md`).
 
 ## Layout
 - `src/Sim.Core` deterministic simulation. Depends on nothing. Banned-API analyzer enforced.
@@ -15,7 +15,7 @@ Syndicate (working title): 2D top-down factory / crime-empire game, co-op first 
 
 ## Build and test
 - .NET 10 SDK builds everything (`global.json`); libraries and tests target net8.0 (needs the .NET 8 runtime), the Godot client targets net10.0.
-- `dotnet build Syndicate.sln` then `dotnet test Syndicate.sln`.
+- `dotnet build Reorg.sln` then `dotnet test Reorg.sln`.
 - Timing-sensitive tools use `-c Release`: `dotnet run -c Release --project src/Sim.Tools -- exit-review --quick`.
 - `TreatWarningsAsErrors` is on (plus xUnit analyzers). A warning fails the build.
 - If the shell has no .NET SDK, you cannot compile: review carefully and say the code is unverified.

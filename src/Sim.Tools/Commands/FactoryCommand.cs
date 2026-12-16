@@ -1,9 +1,9 @@
 using System;
-using Syndicate.Cli;
-using Syndicate.Content;
-using Syndicate.Sim;
+using Reorg.Cli;
+using Reorg.Content;
+using Reorg.Sim;
 
-namespace Syndicate.Tools.Commands;
+namespace Reorg.Tools.Commands;
 
 /// <summary>The smallest working factory: a source feeds a processor, a belt carries the product to a sink.</summary>
 internal static class FactoryCommand

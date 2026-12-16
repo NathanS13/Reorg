@@ -1,10 +1,10 @@
 using System;
 using System.IO;
 using System.Text;
-using Syndicate.Sim;
+using Reorg.Sim;
 using Xunit;
 
-namespace Syndicate.Sim.Tests;
+namespace Reorg.Sim.Tests;
 
 public class CanonTests
 {
