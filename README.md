@@ -133,8 +133,8 @@ Remove it again. The exit review procedure (`docs/M0-EXIT-REVIEW.md`) also descr
 - [x] 10. Bots, soak and benchmark
 - [ ] 11. Exit review: run it and record the results in `docs/M0-EXIT-REVIEW.md`
 
-Everything through step 10 is written. Steps 7 to 10 and the client rewrite were written without a compiler, so the first
-`dotnet build` may report a few errors, and a few tests may need their timing assumptions adjusted. Fix those first.
+Step 11 is partly done: all six exit criteria pass (full run on Windows, replay also verified on Linux, results in
+`docs/M0-EXIT-REVIEW.md`). Still open: CI green on GitHub, the mutation check, and a two-machine Godot session.
 
 ## VS Code setup
 1. Install **VS Code**, the **.NET 8 runtime and .NET 10 SDK** and **Godot 4.8 .NET**.

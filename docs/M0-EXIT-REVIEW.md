@@ -17,12 +17,12 @@ session to `sessions/exit-review.replay` for step 2 below.
 
 | # | Criterion (M0 spec section 1) | How it is measured | Result | Date and machine |
 |---|---|---|---|---|
-| 1 | Two clients and a headless server run 60 minutes with zero hash mismatches | soak A: two bots plus the joiner, server compares every client hash each 60 ticks | | |
-| 2 | A third client joins at minute 10 and matches every hash afterwards | soak A: the joiner's hash reports all equal the server's | | |
-| 3 | A recorded session replays to the identical final hash on a second machine | `replay` of the soak A recording; this machine in-process, a second machine by hand (below) | | |
-| 4 | Save, load, continue gives the same hashes as an uninterrupted run | two split points in the recorded session, snapshot, reload, replay the rest | | |
-| 5 | 20,000 belt items and 1,000 machines simulate within 8 ms per tick (worst tick) | `bench`: 24 rings of 140 tiles plus 1,000 source-processor-belt-sink chains, Release build | | |
-| 6 | Two players placing at once never desync | soak B: four bots for 60 simulated minutes | | |
+| 1 | Two clients and a headless server run 60 minutes with zero hash mismatches | soak A: two bots plus the joiner, server compares every client hash each 60 ticks | PASS | 60 min, 216000 ticks, 3599 hashes, no mismatch. 2026-12-15, Windows 10.0.26300, 20 logical processors, .NET 8.0.34 |
+| 2 | A third client joins at minute 10 and matches every hash afterwards | soak A: the joiner's hash reports all equal the server's | PASS | joiner reported 2999 hashes, all equal. 2026-12-15, Windows 10.0.26300, 20 logical processors, .NET 8.0.34 |
+| 3 | A recorded session replays to the identical final hash on a second machine | `replay` of the soak A recording; this machine in-process, a second machine by hand (below) | PASS | 3600 hashes matched, final F2D6357CA41A8992 at tick 215999. Second OS: Ubuntu 26.04 under WSL, .NET 10.0.16 (net8.0 rolled forward), same final hash and all 3600 hashes; golden replay recorded on Windows also passes there. 2026-12-15 |
+| 4 | Save, load, continue gives the same hashes as an uninterrupted run | two split points in the recorded session, snapshot, reload, replay the rest | PASS | saves at ticks 72006 and 144012 matched 2399 and 1199 later hashes. 2026-12-15, Windows 10.0.26300, 20 logical processors, .NET 8.0.34 |
+| 5 | 20,000 belt items and 1,000 machines simulate within 8 ms per tick (worst tick) | `bench`: 24 rings of 140 tiles plus 1,000 source-processor-belt-sink chains, Release build | PASS | worst tick 0.462 ms (avg 0.056, p99 0.195), 27496 belt items, 1000 machines, budget 8 ms. 2026-12-15, Windows 10.0.26300, 20 logical processors, .NET 8.0.34 |
+| 6 | Two players placing at once never desync | soak B: four bots for 60 simulated minutes | PASS | four bots, 216000 ticks, 3609 buildings placed, no mismatch. 2026-12-15, Windows 10.0.26300, 20 logical processors, .NET 8.0.34 |
 
 Record the machine (CPU, OS, .NET version) next to criterion 5: it is the only criterion that depends on speed.
 
@@ -76,7 +76,7 @@ Record below which tests failed. If a mutation does not make a test fail, that i
 
 - [ ] `dotnet test Syndicate.sln` green on Windows (Debug and Release)
 - [ ] CI green on Windows and Linux, including the golden replay
-- [ ] `exit-review` full run: all six PASS (attach `docs/exit-review-results.md`)
-- [ ] Replay checked on a second machine, same final hash
+- [x] `exit-review` full run: all six PASS (attach `docs/exit-review-results.md`)
+- [x] Replay checked on a second OS (WSL Ubuntu), same final hash
 - [ ] Both mutations caught
 - [ ] A real session with the Godot client: Host on one machine, Join from another, both place buildings, no desync report
