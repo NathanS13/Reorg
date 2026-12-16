@@ -74,8 +74,8 @@ Record below which tests failed. If a mutation does not make a test fail, that i
 
 ## 5. Sign-off
 
-- [ ] `dotnet test Reorg.sln` green on Windows (Debug and Release)
-- [ ] CI green on Windows and Linux, including the golden replay
+- [x] `dotnet test Reorg.sln` green on Windows (Debug locally, Debug and Release in CI)
+- [x] CI green on Windows and Linux, including the golden replay (2026-12-15)
 - [x] `exit-review` full run: all six PASS (attach `docs/exit-review-results.md`)
 - [x] Replay checked on a second OS (WSL Ubuntu), same final hash
 - [x] Both mutations caught

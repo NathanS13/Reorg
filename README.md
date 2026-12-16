@@ -134,7 +134,7 @@ Remove it again. The exit review procedure (`docs/M0-EXIT-REVIEW.md`) also descr
 - [ ] 11. Exit review: run it and record the results in `docs/M0-EXIT-REVIEW.md`
 
 Step 11 is partly done: all six exit criteria pass (full run on Windows, replay also verified on Linux, results in
-`docs/M0-EXIT-REVIEW.md`). Mutation check done (both caught). Still open: CI green on GitHub and a Godot Host/Join session.
+`docs/M0-EXIT-REVIEW.md`). Mutation check done (both caught) and CI is green on Windows and Linux. Still open: one Godot Host/Join session.
 
 ## VS Code setup
 1. Install **VS Code**, the **.NET 8 runtime and .NET 10 SDK** and **Godot 4.8 .NET**.
