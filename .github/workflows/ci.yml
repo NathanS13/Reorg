@@ -1,8 +1,9 @@
 name: ci
 on: [push, pull_request]
+
 jobs:
   build-test:
-    # Determinism tests run on both operating systems, as the M0 spec requires.
+    # The determinism tests and the golden replay run on both operating systems, as the M0 spec requires.
     strategy:
       fail-fast: false
       matrix:
@@ -13,7 +14,40 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
-      - run: dotnet build -c ${{ matrix.config }}
-      - run: dotnet test -c ${{ matrix.config }} --no-build
-      - run: dotnet run -c ${{ matrix.config }} --project src/Sim.Tools -- demo 1800 7
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: dotnet build Syndicate.sln -c ${{ matrix.config }}
+      - run: dotnet test Syndicate.sln -c ${{ matrix.config }} --no-build
+
+      # Short runs of the tools: they catch what unit tests cannot (the whole stack together, the tool command lines).
+      - name: factory
+        run: dotnet run -c ${{ matrix.config }} --no-build --project src/Sim.Tools -- factory --ticks 1800
+      - name: soak with a late joiner
+        run: dotnet run -c ${{ matrix.config }} --no-build --project src/Sim.Tools -- soak --minutes 2 --join-at-minute 1 --replay ci-soak.replay --diag-dir diag
+      - name: replay the soak
+        run: dotnet run -c ${{ matrix.config }} --no-build --project src/Sim.Tools -- replay ci-soak.replay
+      - name: bench (loose budget, shared runners are slow)
+        run: dotnet run -c ${{ matrix.config }} --no-build --project src/Sim.Tools -- bench --ticks 300 --budget-ms 1000
+
+      - name: keep desync reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diag-${{ matrix.os }}-${{ matrix.config }}
+          path: |
+            diag/
+            ci-soak.replay
+          if-no-files-found: ignore
+
+  client-build:
+    # The Godot client has to compile too. It builds against the .NET 10 SDK that Godot 4.8 needs.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: dotnet build src/Client.Godot/Syndicate.Client.csproj

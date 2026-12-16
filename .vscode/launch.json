@@ -2,18 +2,106 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Sim.Tools demo",
-      "type": "coreclr", "request": "launch", "preLaunchTask": "build sim",
+      "name": "Server (port 7777)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build sim",
       "program": "dotnet",
-      "args": ["run", "--no-build", "--project", "src/Sim.Tools", "--", "demo"],
-      "cwd": "${workspaceFolder}", "console": "integratedTerminal"
+      "args": [
+        "run",
+        "--no-build",
+        "--project",
+        "src/Server",
+        "--"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Bot (joins 127.0.0.1:7777)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build sim",
+      "program": "dotnet",
+      "args": [
+        "run",
+        "--no-build",
+        "--project",
+        "src/Sim.Tools",
+        "--",
+        "bot",
+        "--minutes",
+        "5"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Soak (3 minutes)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build sim",
+      "program": "dotnet",
+      "args": [
+        "run",
+        "--no-build",
+        "-c",
+        "Debug",
+        "--project",
+        "src/Sim.Tools",
+        "--",
+        "soak",
+        "--minutes",
+        "3",
+        "--join-at-minute",
+        "1"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Exit review (quick)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build sim",
+      "program": "dotnet",
+      "args": [
+        "run",
+        "--no-build",
+        "--project",
+        "src/Sim.Tools",
+        "--",
+        "exit-review",
+        "--quick"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
     },
     {
       "name": "Godot client (play)",
-      "type": "godot-mono", "request": "launch",
+      "type": "godot-mono",
+      "request": "launch",
       "mode": "executable",
       "executable": "C:\\Godot\\Godot_v4.8-stable_mono_win64.exe",
-      "executableArguments": ["--path", "${workspaceFolder}/src/Client.Godot"],
+      "executableArguments": [
+        "--path",
+        "${workspaceFolder}/src/Client.Godot"
+      ],
+      "preLaunchTask": "build client"
+    },
+    {
+      "name": "Godot client (join localhost)",
+      "type": "godot-mono",
+      "request": "launch",
+      "mode": "executable",
+      "executable": "C:\\Godot\\Godot_v4.8-stable_mono_win64.exe",
+      "executableArguments": [
+        "--path",
+        "${workspaceFolder}/src/Client.Godot",
+        "--",
+        "--join",
+        "127.0.0.1:7777"
+      ],
       "preLaunchTask": "build client"
     }
   ]
