@@ -59,8 +59,8 @@ Record below which tests failed. If a mutation does not make a test fail, that i
 
 | Mutation | Build or test that failed | Date |
 |---|---|---|
-| 1. `DateTime.Now` in `Step` | | |
-| 2. static counter calls `RunSources` twice | | |
+| 1. `DateTime.Now` in `Step` | build: error RS0030, 'DateTime' is banned (No clocks in the simulation) | 2026-12-15 |
+| 2. static counter calls `RunSources` twice | 13 of 140 tests failed, including SessionTests.The_server_replay_reproduces_the_session_exactly | 2026-12-15 |
 
 ## 4. If a criterion fails
 
@@ -78,5 +78,5 @@ Record below which tests failed. If a mutation does not make a test fail, that i
 - [ ] CI green on Windows and Linux, including the golden replay
 - [x] `exit-review` full run: all six PASS (attach `docs/exit-review-results.md`)
 - [x] Replay checked on a second OS (WSL Ubuntu), same final hash
-- [ ] Both mutations caught
+- [x] Both mutations caught
 - [ ] A real session with the Godot client: Host on one machine, Join from another, both place buildings, no desync report
