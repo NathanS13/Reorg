@@ -2,7 +2,7 @@
 
 Top-down factory / crime-empire game, co-op first. This repo is milestone **M0: the deterministic lockstep core**:
 a simulation that gives identical results on every machine, a server and client that keep four or five players in step,
-and the tools to prove it. Design docs live outside the repo (Game Design Doc and M0 Prototype Spec). Section numbers
+and the tools to prove it. The design docs are in `docs/design/` (PDF snapshots of the Game Design Doc and M0 Prototype Spec, written when the game was called Syndicate; the live versions are Claude Docs). Prototype art is in `art/`. Section numbers
 below refer to the M0 spec.
 
 ## Requirements
