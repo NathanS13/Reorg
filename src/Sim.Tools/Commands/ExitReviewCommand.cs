@@ -122,7 +122,7 @@ internal static class ExitReviewCommand
         var problems = new List<string>();
         if (!replay.Complete) problems.Add("the recording has no end marker");
         if (!r.Ok) problems.Add($"a recorded hash did not match at tick {r.MismatchTick} ('{r.MismatchArea}')");
-        if (r.EndTick != soak.Ticks && soak.Passed) problems.Add($"the replay ends at tick {r.EndTick}, the live session at {soak.Ticks}");
+        if (r.EndTick != soak.ServerTick && soak.Passed) problems.Add($"the replay ends at tick {r.EndTick}, the live server at {soak.ServerTick}");
         if (soak.Passed && !r.FinalHash.Equals(soak.FinalHash)) problems.Add($"final hash {r.FinalHash} differs from the live session's {soak.FinalHash}");
 
         string? dir = Path.GetDirectoryName(Path.GetFullPath(path));

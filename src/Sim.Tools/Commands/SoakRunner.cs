@@ -29,6 +29,7 @@ internal sealed class SoakResult
     public readonly List<string> Failures = new();
     public bool Passed => Failures.Count == 0;
     public long Ticks;
+    public uint ServerTick;
     public int HashesChecked;
     public int JoinerHashes;
     public WorldHash FinalHash;
@@ -88,6 +89,7 @@ internal static class SoakRunner
             result.Entities = session.Server.World.Entities.AliveCount;
             finalHash = session.Server.World.ComputeHash();
             result.FinalHash = finalHash;
+            result.ServerTick = session.Server.World.Tick;
             Evaluate(result, session, joiner, total, joinAt, desyncName, desyncText, cfg);
         }
         result.Seconds = clock.Elapsed.TotalSeconds;

@@ -46,6 +46,86 @@
           "CustomAfterMicrosoftCommonCrossTargetingTargets": ""
         }
       }
+    },
+    {
+      "label": "exit-review quick",
+      "type": "shell",
+      "command": "dotnet run -c Release --project src/Sim.Tools -- exit-review --quick",
+      "problemMatcher": "$msCompile",
+      "options": {
+        "env": {
+          "CustomAfterMicrosoftCommonTargets": "",
+          "CustomAfterMicrosoftCommonCrossTargetingTargets": ""
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "clear": true
+      }
+    },
+    {
+      "label": "soak 3 min",
+      "type": "shell",
+      "command": "dotnet run -c Release --project src/Sim.Tools -- soak --minutes 3",
+      "problemMatcher": "$msCompile",
+      "options": {
+        "env": {
+          "CustomAfterMicrosoftCommonTargets": "",
+          "CustomAfterMicrosoftCommonCrossTargetingTargets": ""
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "clear": true
+      }
+    },
+    {
+      "label": "record golden replay",
+      "type": "shell",
+      "command": "dotnet run -c Release --project src/Sim.Tools -- soak --minutes 3 --players 3 --join-at-minute 1 --replay tests/golden/golden.replay",
+      "problemMatcher": "$msCompile",
+      "options": {
+        "env": {
+          "CustomAfterMicrosoftCommonTargets": "",
+          "CustomAfterMicrosoftCommonCrossTargetingTargets": ""
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "clear": true
+      }
+    },
+    {
+      "label": "bench",
+      "type": "shell",
+      "command": "dotnet run -c Release --project src/Sim.Tools -- bench",
+      "problemMatcher": "$msCompile",
+      "options": {
+        "env": {
+          "CustomAfterMicrosoftCommonTargets": "",
+          "CustomAfterMicrosoftCommonCrossTargetingTargets": ""
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "clear": true
+      }
+    },
+    {
+      "label": "exit-review full",
+      "type": "shell",
+      "command": "dotnet run -c Release --project src/Sim.Tools -- exit-review --report docs/exit-review-results.md",
+      "problemMatcher": "$msCompile",
+      "options": {
+        "env": {
+          "CustomAfterMicrosoftCommonTargets": "",
+          "CustomAfterMicrosoftCommonCrossTargetingTargets": ""
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "clear": true
+      }
     }
   ]
 }
