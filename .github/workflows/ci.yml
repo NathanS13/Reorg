@@ -17,8 +17,8 @@ jobs:
           dotnet-version: |
             8.0.x
             10.0.x
-      - run: dotnet build Syndicate.sln -c ${{ matrix.config }}
-      - run: dotnet test Syndicate.sln -c ${{ matrix.config }} --no-build
+      - run: dotnet build Reorg.sln -c ${{ matrix.config }}
+      - run: dotnet test Reorg.sln -c ${{ matrix.config }} --no-build
 
       # Short runs of the tools: they catch what unit tests cannot (the whole stack together, the tool command lines).
       - name: factory
@@ -50,4 +50,4 @@ jobs:
           dotnet-version: |
             8.0.x
             10.0.x
-      - run: dotnet build src/Client.Godot/Syndicate.Client.csproj
+      - run: dotnet build src/Client.Godot/Reorg.Client.csproj

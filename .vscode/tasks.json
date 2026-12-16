@@ -4,7 +4,7 @@
     {
       "label": "build sim",
       "type": "shell",
-      "command": "dotnet build Syndicate.sln",
+      "command": "dotnet build Reorg.sln",
       "group": {
         "kind": "build",
         "isDefault": true
@@ -21,7 +21,7 @@
     {
       "label": "test sim",
       "type": "shell",
-      "command": "dotnet test Syndicate.sln",
+      "command": "dotnet test Reorg.sln",
       "group": {
         "kind": "test",
         "isDefault": true
