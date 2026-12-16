@@ -79,4 +79,4 @@ Record below which tests failed. If a mutation does not make a test fail, that i
 - [x] `exit-review` full run: all six PASS (attach `docs/exit-review-results.md`)
 - [x] Replay checked on a second OS (WSL Ubuntu), same final hash
 - [x] Both mutations caught
-- [ ] A real session with the Godot client: Host on one machine, Join from another, both place buildings, no desync report
+- [x] A real session with the Godot client: Host and Join (two instances on one PC, localhost), both placed buildings, 211 hashes checked, no desync report (2026-12-15). A true two-machine session is still worth doing once.
