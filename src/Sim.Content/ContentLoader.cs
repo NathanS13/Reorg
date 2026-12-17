@@ -24,10 +24,13 @@ public sealed class ContentData
     public string[] BuildingNames { get; }  // index = building id
     public string[] RecipeNames { get; }    // index = recipe id
     public ulong Hash { get; }
+    /// <summary>Cents each wallet gets when its player first joins. A host setting, not part of <see cref="Hash"/>: the amount travels in
+    /// the server's join command, so clients never need to agree on it ahead of time.</summary>
+    public int StartingCash { get; }
 
-    internal ContentData(BuildingDef[] buildings, RecipeDef[] recipes, string[] items, string[] buildingNames, string[] recipeNames, ulong hash)
+    internal ContentData(BuildingDef[] buildings, RecipeDef[] recipes, string[] items, string[] buildingNames, string[] recipeNames, ulong hash, int startingCash = 0)
     {
-        Buildings = buildings; Recipes = recipes; ItemNames = items; BuildingNames = buildingNames; RecipeNames = recipeNames; Hash = hash;
+        Buildings = buildings; Recipes = recipes; ItemNames = items; BuildingNames = buildingNames; RecipeNames = recipeNames; Hash = hash; StartingCash = startingCash;
     }
 
     public ushort BuildingId(string name)
@@ -185,7 +188,13 @@ public static class ContentLoader
 
             RecipeDef[] recipeArr = recipes.ToArray();
             ulong hash = HashContent(itemNames, buildingNames, defs, recipeNames, recipeArr);
-            return new ContentData(defs, recipeArr, itemNames.ToArray(), buildingNames.ToArray(), recipeNames.ToArray(), hash);
+            int startingCash = 0;
+            if (root.TryGetProperty("startingCash", out JsonElement cash))
+            {
+                if (cash.ValueKind != JsonValueKind.Number || !cash.TryGetInt32(out startingCash) || startingCash < 0 || startingCash > 100_000_000)
+                    throw new ContentException("'startingCash' must be an integer number of cents from 0 to 100000000");
+            }
+            return new ContentData(defs, recipeArr, itemNames.ToArray(), buildingNames.ToArray(), recipeNames.ToArray(), hash, startingCash);
         }
     }
 

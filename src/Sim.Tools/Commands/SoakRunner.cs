@@ -18,6 +18,10 @@ internal sealed class SoakSettings
     public int InputDelay = 4;
     public int ReportEveryMinutes = 5;
     public ulong Seed = 1;
+    /// <summary>How many of the bots (the last ones, and the late joiner) play the economy as a <see cref="FarmBot"/>; the rest throw random commands.</summary>
+    public int FarmBots;
+    /// <summary>Cents each wallet starts with, or null to use the content file's <c>startingCash</c>.</summary>
+    public int? StartingCash;
     public int ChunksX = 2, ChunksY = 2;
     public Stream? ReplayStream;
     public string? DiagDir;
@@ -35,6 +39,10 @@ internal sealed class SoakResult
     public WorldHash FinalHash;
     public int Entities;
     public double Seconds;
+    /// <summary>Cents the markets paid out in all, and the wallets' total at the end.</summary>
+    public long Revenue, Wallets;
+    /// <summary>One line per farm bot: its stage, site and how many sites it abandoned.</summary>
+    public readonly List<string> FarmReports = new();
 }
 
 /// <summary>
@@ -52,13 +60,16 @@ internal static class SoakRunner
         {
             ChunksX = cfg.ChunksX, ChunksY = cfg.ChunksY, Seed = cfg.Seed,
             Defs = content.Buildings, Recipes = content.Recipes, ContentHash = content.Hash,
-            InputDelay = cfg.InputDelay, MaxPlayers = Avatars.MaxPlayers,
+            InputDelay = cfg.InputDelay, MaxPlayers = Avatars.MaxPlayers, StartingCash = cfg.StartingCash ?? content.StartingCash,
             ReplayStream = cfg.ReplayStream,
             DiagnosticSink = (name, body) => { desyncName = name; desyncText = body; },
             Log = text => cfg.Out.WriteLine("    server: " + text),
         };
         BotKit kit = Common.KitFor(content);
         ulong BotSeed(int index) => cfg.Seed * 1000 + (ulong)index + 1;
+        bool farmer = kit.CanFarm && cfg.FarmBots > 0;
+        // the last FarmBots of the players, and the late joiner, farm; the first ones stay random so the soak keeps its noise
+        IBot MakeBot(int index) => farmer && (index >= cfg.Players - cfg.FarmBots) ? new FarmBot(BotSeed(index), kit) : new BotPlayer(BotSeed(index), kit);
 
         long total = cfg.Minutes * 3600L;
         long joinAt = cfg.JoinAtMinute > 0 ? cfg.JoinAtMinute * 3600L : -1;
@@ -73,13 +84,13 @@ internal static class SoakRunner
         WorldHash finalHash;
         using (var session = new SimulatedSession(options, cfg.Latency, cfg.Jitter, cfg.Seed))
         {
-            for (int i = 0; i < cfg.Players; i++) session.AddClient("bot" + i, new BotPlayer(BotSeed(i), kit));
+            for (int i = 0; i < cfg.Players; i++) session.AddClient("bot" + i, MakeBot(i));
 
             SimClient? joiner = null;
             long t = 0;
             for (; t < total && !session.Server.Halted; t++)
             {
-                if (t == joinAt) joiner = session.AddClient("joiner", new BotPlayer(BotSeed(cfg.Players), kit));
+                if (t == joinAt) joiner = session.AddClient("joiner", MakeBot(cfg.Players));
                 session.Step();
                 if ((t + 1) % reportEvery == 0) Report(cfg.Out, session, t + 1, clock);
             }
@@ -90,6 +101,12 @@ internal static class SoakRunner
             finalHash = session.Server.World.ComputeHash();
             result.FinalHash = finalHash;
             result.ServerTick = session.Server.World.Tick;
+            World end = session.Server.World;
+            result.Revenue = end.MarketRevenue();
+            for (int p = 0; p < Avatars.MaxPlayers; p++) result.Wallets += end.Balance(p);
+            foreach (var c in session.Clients)
+                if (c.Bot is FarmBot fb)
+                    result.FarmReports.Add($"{c.Name}: {fb.Stage}, site ({fb.SiteX},{fb.SiteY}), {fb.Abandoned} sites abandoned, {fb.Submitted} commands");
             Evaluate(result, session, joiner, total, joinAt, desyncName, desyncText, cfg);
         }
         result.Seconds = clock.Elapsed.TotalSeconds;
@@ -101,7 +118,7 @@ internal static class SoakRunner
         World w = session.Server.World;
         long stalls = 0;
         foreach (var c in session.Clients) stalls += c.Client.StallCount;
-        output.WriteLine($"  {Common.SimTime(ticks),6} simulated | tick {w.Tick,7} | entities {w.Entities.AliveCount,5} | belt items {w.CountItems(),6} | hashes checked {session.Server.HashesChecked,5} | stalls {stalls,6} | {clock.Elapsed:mm\\:ss} elapsed");
+        output.WriteLine($"  {Common.SimTime(ticks),6} simulated | tick {w.Tick,7} | entities {w.Entities.AliveCount,5} | belt items {w.CountItems(),6} | revenue {Common.Money(w.MarketRevenue()),10} | hashes checked {session.Server.HashesChecked,5} | stalls {stalls,6} | {clock.Elapsed:mm\\:ss} elapsed");
     }
 
     private static void Evaluate(SoakResult result, SimulatedSession session, SimClient? joiner, long total, long joinAt, string? desyncName, string? desyncText, SoakSettings cfg)

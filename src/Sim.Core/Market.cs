@@ -124,6 +124,14 @@ public sealed partial class World
     /// <summary>Cents a market has paid out since the world began.</summary>
     public long MarketPaid(int district, int item) => district == 0 && (uint)item < ItemSlots ? _marketPaid[DemandIndex(district, item)] : 0;
 
+    /// <summary>Cents every market has paid out since the world began.</summary>
+    public long MarketRevenue()
+    {
+        long total = 0;
+        for (int i = 0; i < _marketPaid.Length; i++) total += _marketPaid[i];
+        return total;
+    }
+
     /// <summary>Items and cents one dealer has taken and paid (stop at the int limit).</summary>
     public int DealerSold(int entity) => Entities.GetA(entity);
     public int DealerPaid(int entity) => Entities.GetB(entity);

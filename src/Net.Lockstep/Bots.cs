@@ -9,6 +9,24 @@ public sealed class BotKit
 {
     public ushort Belt, Source, Sink, Splitter, Processor;
     public ushort DefaultRecipe = 1;
+
+    // the farm line (M1): zero means the content has no such building
+    public ushort Plot, Well, Sprinkler, Planter, Harvester;
+    public ushort Dryer, Trimmer, Packager, CornerDealer, FlowerDealer;
+
+    /// <summary>Does the content have everything a <see cref="FarmBot"/> needs for its first line (grow, harvest, sell)?</summary>
+    public bool CanFarm => Belt != 0 && Plot != 0 && Well != 0 && Sprinkler != 0 && Planter != 0 && Harvester != 0 && CornerDealer != 0;
+
+    /// <summary>Can it also upgrade to the dry, trim, bag and sell chain?</summary>
+    public bool CanProcess => CanFarm && Dryer != 0 && Trimmer != 0 && Packager != 0 && FlowerDealer != 0;
+}
+
+/// <summary>Something that plays by submitting commands through a client, once per tick.</summary>
+public interface IBot
+{
+    ulong Seed { get; }
+    int Submitted { get; }
+    void Think(LockstepClient client);
 }
 
 /// <summary>
@@ -16,7 +34,7 @@ public sealed class BotKit
 /// simulation's. Running several of them against a server is the main desync detector. The seed is logged by the tools, so any
 /// failure can be reproduced.
 /// </summary>
-public sealed class BotPlayer
+public sealed class BotPlayer : IBot
 {
     private readonly BotKit _kit;
     private Pcg32 _rng; // mutable struct: keep this field non-readonly

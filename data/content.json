@@ -1,4 +1,5 @@
 {
+  "startingCash": 25000,
   "items": [
     { "id": "raw_material" },
     { "id": "product" },

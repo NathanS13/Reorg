@@ -17,9 +17,11 @@ Usage: Sim.Tools <command> [options]
   replay <file> [--stop TICK]          re-run a recorded session and check every recorded hash
   hashdiff <fileA> <fileB>             find the first tick where two replays disagree, and the commands around it
   soak [--minutes 60] [--players 4] [--join-at-minute 10] [--latency 2] [--jitter 2] [--seed 1]
-       [--replay FILE] [--diag-dir DIR]
-                                       bot players against a server on a virtual clock; fails on any hash mismatch
-  bot [--host 127.0.0.1] [--port 7777] [--seed 1] [--name bot] [--minutes 0]
+       [--farm-bots N] [--cash CENTS] [--replay FILE] [--diag-dir DIR]
+                                       bot players against a server on a virtual clock; fails on any hash mismatch.
+                                       N of the bots play the economy (default: half of them), the rest throw random
+                                       commands; CENTS overrides the content file's startingCash
+  bot [--host 127.0.0.1] [--port 7777] [--seed 1] [--name bot] [--minutes 0] [--kind random|farm]
                                        one real-time bot player for a running server
   bench [--ticks 1200] [--warmup 5000] [--cells 1000] [--loops 24] [--budget-ms 8]
                                        build a large factory and time the simulation

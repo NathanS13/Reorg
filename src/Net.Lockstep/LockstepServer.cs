@@ -23,7 +23,7 @@ public sealed class ServerOptions
     /// <summary>A client whose hash report is this many ticks overdue is disconnected.</summary>
     public int MaxLagTicks = 600;
     public int MaxPlayers = Avatars.MaxPlayers;
-    /// <summary>Cash in cents each wallet receives when its player first joins. Zero until M1 step 9 sets real values.</summary>
+    /// <summary>Cash in cents each wallet receives when its player first joins. Content files set this (<c>startingCash</c>); zero when a host does not.</summary>
     public int StartingCash;
     /// <summary>How many recent ticks of commands go into a desync diagnostic.</summary>
     public int DiagnosticTicks = 300;

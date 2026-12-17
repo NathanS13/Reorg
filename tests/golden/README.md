@@ -19,6 +19,7 @@ Until it exists the golden tests pass without checking anything.
 | M1 step 6 | Harvester and planter added to `data/content.json` (new content hash; the bots do not use them, so the final state hash is unchanged). No format change | 0D9673844C97B0F6 |
 | M1 step 7 | Machines get a third state word (extra recipe inputs), suppliers, the flower and gummy recipes in content. World snapshot, replay and protocol format version 5 | 02D74C735E629116 |
 | M1 step 8 | Dealers and the market: per-product demand is saved and hashed in the economy section, dealer buildings in content. World snapshot, replay and protocol format version 6 | E6881F3AC8FEFF63 |
+| M1 step 9 | Content gets `startingCash` (25,000 cents per wallet) and the soak now mixes bots: two of the three play the economy (`FarmBot`), one throws random commands, the late joiner farms. No format change | EF64170EC326FB76 |
 
 A version bump makes the old file unreadable on purpose ("unsupported replay version"), so the golden tests fail until it is recorded again.
 After recording, CI replays it on Linux and Windows, which is the cross-platform check.

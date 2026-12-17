@@ -146,7 +146,7 @@ Decisions are in `docs/M1-DECISIONS.md`.
 - [x] 6. Harvester and planter machines
 - [x] 7. Quality recipes, packager, gummy line
 - [x] 8. Dealer and market (one district)
-- [ ] 9. Bots run the economy; real costs and starting cash in content
+- [x] 9. Bots run the economy; real costs and starting cash in content
 - [ ] 10. Save, load, join and replay with the economy; re-record the golden replay
 - [ ] 11. Client: build menu, HUD, market panel, overlays
 - [ ] 12. Tuning and the M1 exit review

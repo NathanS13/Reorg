@@ -359,4 +359,25 @@ public class ContentTests
         var defs = new[] { default, new BuildingDef(1, 2, 2, false, BuildingKind.Dealer, market: d), new BuildingDef(2, 2, 2, false, BuildingKind.Dealer, market: d) };
         Assert.Throws<ArgumentException>(() => new World(1, 1, 1, defs));
     }
+
+    private static string WithCash(string cash)
+        => "{ " + cash + @" ""items"": [ { ""id"": ""raw_material"" }, { ""id"": ""product"" } ],
+              ""buildings"": [ { ""id"": ""b"", ""size"": [1, 1], ""rotatable"": true, ""kind"": ""belt"" } ], ""recipes"": [] }";
+
+    [Fact]
+    public void StartingCashIsOptionalCheckedAndNotPartOfTheHash()
+    {
+        Assert.Equal(25_000, ContentLoader.LoadFile(ShippedPath).StartingCash);
+        Assert.Equal(0, ContentLoader.Parse(WithCash("")).StartingCash);
+        Assert.Equal(1234, ContentLoader.Parse(WithCash(@"""startingCash"": 1234,")).StartingCash);
+
+        string Msg(string cash) => Assert.Throws<ContentException>(() => ContentLoader.Parse(WithCash(cash))).Message;
+        Assert.Contains("'startingCash' must be an integer", Msg(@"""startingCash"": -1,"));
+        Assert.Contains("'startingCash' must be an integer", Msg(@"""startingCash"": 1.5,"));
+        Assert.Contains("'startingCash' must be an integer", Msg(@"""startingCash"": ""lots"","));
+        Assert.Contains("'startingCash' must be an integer", Msg(@"""startingCash"": 100000001,"));
+
+        // the amount is carried by the server's join command, so clients with a different value still join the same game
+        Assert.Equal(ContentLoader.Parse(WithCash("")).Hash, ContentLoader.Parse(WithCash(@"""startingCash"": 99,")).Hash);
+    }
 }

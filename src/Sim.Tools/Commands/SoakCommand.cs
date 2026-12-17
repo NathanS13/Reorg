@@ -21,6 +21,9 @@ internal static class SoakCommand
             Seed = a.GetUlong("seed", 1),
             DiagDir = a.Get("diag-dir") ?? "diag",
         };
+        // by default about half the bots play the economy and the rest keep throwing random commands
+        cfg.FarmBots = a.GetInt("farm-bots", (cfg.Players + 1) / 2, 0, 5);
+        if (a.Get("cash") != null) cfg.StartingCash = a.GetInt("cash", 0, 0, 100_000_000);
         var (cx, cy) = a.GetSize("chunks", 2, 2, 32);
         cfg.ChunksX = cx; cfg.ChunksY = cy;
         string? replayPath = a.Get("replay");
@@ -44,6 +47,8 @@ internal static class SoakCommand
         Console.WriteLine();
         Console.WriteLine($"{r.Ticks} ticks ({Common.SimTime(r.Ticks)} simulated) in {r.Seconds:F1} s real time, {r.HashesChecked} hashes compared by the server, {r.Entities} buildings at the end");
         Console.WriteLine($"final state hash {r.FinalHash}");
+        Console.WriteLine($"markets paid out {Common.Money(r.Revenue)} in all; wallets hold {Common.Money(r.Wallets)} at the end");
+        foreach (string f in r.FarmReports) Console.WriteLine("  " + f);
         if (replayPath != null) Console.WriteLine("replay written to " + Path.GetFullPath(replayPath) + "  (check it with: Sim.Tools replay " + replayPath + ")");
         if (r.Passed)
         {

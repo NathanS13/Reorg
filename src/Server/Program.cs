@@ -96,7 +96,7 @@ Stop with Ctrl+C: the replay is closed properly first.";
         {
             ChunksX = chunksX, ChunksY = chunksY, Seed = seed,
             Defs = content.Buildings, Recipes = content.Recipes, ContentHash = content.Hash,
-            InputDelay = delay, MaxPlayers = maxPlayers, PauseWhenEmpty = pause,
+            InputDelay = delay, MaxPlayers = maxPlayers, PauseWhenEmpty = pause, StartingCash = content.StartingCash,
             ReplayStream = replayStream,
             Log = text => Console.WriteLine(DateTime.Now.ToString("HH:mm:ss") + "  " + text),
             DiagnosticSink = (name, body) =>

@@ -9,8 +9,8 @@ public sealed class SimClient
     public readonly string Name;
     public readonly LockstepClient Client;
     public readonly MemoryConnection Connection;
-    public readonly BotPlayer? Bot;
-    public SimClient(string name, LockstepClient client, MemoryConnection connection, BotPlayer? bot)
+    public readonly IBot? Bot;
+    public SimClient(string name, LockstepClient client, MemoryConnection connection, IBot? bot)
     {
         Name = name; Client = client; Connection = connection; Bot = bot;
     }
@@ -46,7 +46,7 @@ public sealed class SimulatedSession : IDisposable
     /// <summary>Open a connection to the server without wrapping it in a client. Tests use it to play a misbehaving peer.</summary>
     public MemoryConnection ConnectRaw() => _listener.Connect(() => Now, _latency, _jitter, _netSeed++);
 
-    public SimClient AddClient(string name, BotPlayer? bot = null, ulong? contentHash = null)
+    public SimClient AddClient(string name, IBot? bot = null, ulong? contentHash = null)
     {
         MemoryConnection conn = ConnectRaw();
         var client = new LockstepClient(conn, _options.Defs, _options.Recipes, contentHash ?? _options.ContentHash, name);

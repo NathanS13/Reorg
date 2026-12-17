@@ -17,10 +17,18 @@ internal static class BotCommand
         ulong seed = a.GetUlong("seed", 1);
         string name = a.GetString("name", "bot");
         double minutes = a.GetDouble("minutes", 0, 0, 100_000);
+        string kind = a.GetString("kind", "random");
         ContentData content = Common.LoadContent(a);
         a.RejectUnused();
 
-        var bot = new BotPlayer(seed, Common.KitFor(content));
+        BotKit kit = Common.KitFor(content);
+        IBot bot = kind switch
+        {
+            "random" => new BotPlayer(seed, kit),
+            "farm" when kit.CanFarm => new FarmBot(seed, kit),
+            "farm" => throw new ArgException("this content has no farm buildings"),
+            _ => throw new ArgException("--kind must be random or farm"),
+        };
         Console.WriteLine($"bot '{name}' (seed {seed}) connecting to {host}:{port}");
         using var client = new LockstepClient(TcpConnection.Connect(host, port), content.Buildings, content.Recipes, content.Hash, name);
         var pacer = new ClientPacer();

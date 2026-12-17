@@ -193,7 +193,7 @@ public partial class Main : Node2D
         {
             ChunksX = 2, ChunksY = 2, Seed = 2024,
             Defs = _content.Buildings, Recipes = _content.Recipes, ContentHash = _content.Hash,
-            InputDelay = inputDelay,
+            InputDelay = inputDelay, StartingCash = _content.StartingCash,
             ReplayStream = new FileStream(replayPath, FileMode.Create, System.IO.FileAccess.Write, FileShare.Read),
             Log = text => GD.Print("server: " + text),
             DiagnosticSink = (name, body) =>
