@@ -29,6 +29,8 @@ jobs:
         run: dotnet run -c ${{ matrix.config }} --no-build --project src/Sim.Tools -- replay ci-soak.replay
       - name: bench (loose budget, shared runners are slow)
         run: dotnet run -c ${{ matrix.config }} --no-build --project src/Sim.Tools -- bench --ticks 300 --budget-ms 1000
+      - name: economy (farm bots earn a profit; prices and timings are checked)
+        run: dotnet run -c ${{ matrix.config }} --no-build --project src/Sim.Tools -- economy
 
       - name: keep desync reports
         if: failure()

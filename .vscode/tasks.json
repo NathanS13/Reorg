@@ -82,7 +82,23 @@
     {
       "label": "record golden replay",
       "type": "shell",
-      "command": "dotnet run -c Release --project src/Sim.Tools -- soak --minutes 3 --players 3 --join-at-minute 1 --replay tests/golden/golden.replay",
+      "command": "dotnet run -c Release --project src/Sim.Tools -- soak --minutes 12 --players 3 --join-at-minute 8 --farm-bots 3 --replay tests/golden/golden.replay",
+      "problemMatcher": "$msCompile",
+      "options": {
+        "env": {
+          "CustomAfterMicrosoftCommonTargets": "",
+          "CustomAfterMicrosoftCommonCrossTargetingTargets": ""
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "clear": true
+      }
+    },
+    {
+      "label": "economy",
+      "type": "shell",
+      "command": "dotnet run -c Release --project src/Sim.Tools -- economy",
       "problemMatcher": "$msCompile",
       "options": {
         "env": {
