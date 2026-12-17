@@ -206,3 +206,44 @@ public class ClientTests
         Assert.Equal(1.0 / 60.0, half.StepSeconds, 12);
     }
 }
+
+public class HandActionTests
+{
+    // The server once refused plant, harvest and deposit commands from clients (its allow-list stopped at MoveAvatar), so a person
+    // could never plant by hand. The bots never use their hands, so no other test noticed.
+    [Fact]
+    public void A_client_can_plant_a_seed_by_hand()
+    {
+        var opts = NetKit.Options(o => o.StartingCash = 100_000);
+        using var server = new LockstepServer(opts);
+        var listener = new MemoryListener();
+        server.AddListener(listener);
+        using var client = new LockstepClient(listener.Connect(), NetKit.Content.Buildings, NetKit.Content.Recipes, NetKit.Content.Hash, "hand");
+
+        void Pump(int ticks)
+        {
+            for (int i = 0; i < ticks; i++)
+            {
+                server.Poll();
+                server.Tick();
+                client.Poll();
+                while (client.TryStep(countStall: false)) { }
+            }
+        }
+
+        Pump(10);
+        Assert.True(client.IsJoined);
+        int plot = NetKit.Content.BuildingId("cannabis_plot");
+        Assert.True(client.Submit(CommandType.PlaceBuilding, plot, 30, 30, 0));   // the avatar starts at the middle of the map, on this plot
+        Pump(10);
+        World w = client.World!;
+        long before = w.Balance(client.Slot);
+
+        Assert.True(client.Submit(CommandType.PlantSeed, 31, 31));
+        Pump(10);
+
+        Assert.Equal(0, server.RejectedSubmits);
+        Assert.Equal(PlantStage.Seed, w.PlantAt(31, 31));
+        Assert.True(w.Balance(client.Slot) < before, "planting by hand should cost the seed money");
+    }
+}
