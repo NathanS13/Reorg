@@ -195,8 +195,9 @@ public partial class Main
 
     private void HandAction(Key k)
     {
-        if (!CanAct) return;
+        if (!CanAct) { Flash("Not connected to a game yet."); return; }
         var (tx, ty) = MouseTile();
+        if (k != Key.C) Flash(DescribeHandAction(k, tx, ty));
         switch (k)
         {
             case Key.F: _client.Submit(CommandType.PlantSeed, tx, ty); break;
@@ -204,6 +205,40 @@ public partial class Main
             case Key.H: _client.Submit(CommandType.Deposit, tx, ty); break;
             case Key.C: CycleRecipe(tx, ty); break;
         }
+    }
+
+    // A short message under the hint line, so an action that the server will refuse never looks like nothing happened.
+    private string _flash = "";
+    private double _flashUntil;
+
+    private void Flash(string text) { _flash = text; _flashUntil = Time.GetTicksMsec() / 1000.0 + 4.0; }
+
+    /// <summary>Works out, from the world the client sees, what F, G or H will do at that tile, and says so (and why not).</summary>
+    private string DescribeHandAction(Key k, int tx, int ty)
+    {
+        World w = _world;
+        int me = _client.Slot;
+        string verb = k == Key.F ? "Plant" : (k == Key.G ? "Harvest" : "Sell");
+        double ax = w.Avatars.X[me].Raw / 65536.0, ay = w.Avatars.Y[me].Raw / 65536.0;
+        string where = $"cursor tile ({tx},{ty}), you are at ({ax:F1},{ay:F1})";
+        double reach = World.ReachTiles + 0.5;
+        bool near = Math.Abs(ax - (tx + 0.5)) <= reach && Math.Abs(ay - (ty + 0.5)) <= reach;
+        if (!near) return $"{verb}: too far. Walk within {World.ReachTiles} tiles with the arrow keys. {where}";
+        if (k == Key.H)
+            return w.Avatars.CarryCount[me] > 0 ? $"Sell: offering {w.Avatars.CarryCount[me]} {ItemName(w.Avatars.CarryItem[me])} to the building at {where}" : "Sell: you are not carrying anything (harvest with G first).";
+        int e = w.EntityAt(tx, ty);
+        if (e < 0 || !w.TryGetDef(w.Entities.TypeOf(e), out var d) || d.Kind != BuildingKind.Plot)
+            return $"{verb}: there is no plot under the cursor. Put the mouse on a brown plot cell. {where}";
+        PlantStage st = w.PlantAt(tx, ty);
+        if (k == Key.F)
+        {
+            if (st != PlantStage.Empty) return $"Plant: this cell already holds a plant ({st}). Pick an empty cell.";
+            long cash = w.Balance(me);
+            if (cash < d.Crop.SeedCost) return $"Plant: a seed costs {Money(d.Crop.SeedCost)} and you have {Money(cash)}.";
+            return $"Plant: sent for {Money(d.Crop.SeedCost)} at ({tx},{ty}). Cash drops when the server confirms.";
+        }
+        if (st == PlantStage.Ripe || st == PlantStage.Wilted) return $"Harvest: sent for ({tx},{ty}) ({st}).";
+        return $"Harvest: this plant is not ripe yet ({st}, {w.PlantHoursAt(tx, ty)} of {d.Crop.GrowHours} hours).";
     }
 
     private void CycleRecipe(int tx, int ty)
@@ -246,7 +281,13 @@ public partial class Main
     {
         RefreshWet(world);
         if (_hover != null) _hover.Text = HoverText(world);
-        if (_hint != null) { string h = Hint(world); _hint.Text = h.Length > 0 ? "Hint: " + h : ""; }
+        if (_hint != null)
+        {
+            string h = Hint(world);
+            string text = h.Length > 0 ? "Hint: " + h : "";
+            if (_flash.Length > 0 && Time.GetTicksMsec() / 1000.0 < _flashUntil) text = _flash + (text.Length > 0 ? "\n" + text : "");
+            _hint.Text = text;
+        }
         if (_marketLabel != null && _showMarket) _marketLabel.Text = MarketText(world);
     }
 
