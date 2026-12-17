@@ -55,7 +55,7 @@ internal static class ExitReviewCommand
         // ---- criteria 1 and 2: two bots plus a joiner, recorded ----
         Console.WriteLine("[1, 2] soak with two bots and a late joiner");
         var recording = new MemoryStream();
-        SoakResult soakA = SoakRunner.Run(content, new SoakSettings { Minutes = minutes, Players = 2, JoinAtMinute = joinAt, Seed = seed, ReplayStream = recording, DiagDir = "diag" });
+        SoakResult soakA = SoakRunner.Run(content, new SoakSettings { Minutes = minutes, Players = 2, JoinAtMinute = joinAt, Seed = seed, ReplayStream = recording, DiagDir = "diag", FarmBots = 1 });
         checks[0].Passed = soakA.Passed;
         checks[0].Detail = soakA.Passed ? $"{soakA.Ticks} ticks, {soakA.HashesChecked} hashes compared, no mismatch" : string.Join("; ", soakA.Failures);
         checks[1].Passed = soakA.Passed && soakA.JoinerHashes > 0;
@@ -86,7 +86,7 @@ internal static class ExitReviewCommand
 
         // ---- criterion 6: four bots ----
         Console.WriteLine("[6] soak with four bots");
-        SoakResult soakB = SoakRunner.Run(content, new SoakSettings { Minutes = minutes, Players = 4, JoinAtMinute = 0, Seed = seed + 1000, DiagDir = "diag" });
+        SoakResult soakB = SoakRunner.Run(content, new SoakSettings { Minutes = minutes, Players = 4, JoinAtMinute = 0, Seed = seed + 1000, DiagDir = "diag", FarmBots = 2 });
         checks[5].Passed = soakB.Passed;
         checks[5].Detail = soakB.Passed ? $"{soakB.Ticks} ticks, {soakB.HashesChecked} hashes compared, {soakB.Entities} buildings placed, no mismatch" : string.Join("; ", soakB.Failures);
         Console.WriteLine();
