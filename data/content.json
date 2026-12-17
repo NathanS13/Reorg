@@ -11,7 +11,9 @@
     { "id": "splitter",  "size": [1, 2], "rotatable": true, "kind": "splitter" },
     { "id": "processor", "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "process_basic" },
     { "id": "cannabis_plot", "size": [4, 4], "rotatable": false, "kind": "plot", "cost": 5000,
-      "crop": { "seedCost": 200, "seedHours": 6, "growHours": 36, "yieldMin": 2, "yieldMax": 4, "output": "fresh_flower", "quality": 3 } }
+      "crop": { "seedCost": 200, "seedHours": 6, "growHours": 36, "yieldMin": 2, "yieldMax": 4, "output": "fresh_flower", "quality": 3, "wiltHours": 8 } },
+    { "id": "well",      "size": [1, 1], "rotatable": false, "kind": "well", "radius": 12, "cost": 3000 },
+    { "id": "sprinkler", "size": [1, 1], "rotatable": false, "kind": "sprinkler", "radius": 5, "cost": 800 }
   ],
   "recipes": [
     { "id": "process_basic", "machine": "processor",

@@ -10,12 +10,15 @@ public enum BuildingKind : byte
     Splitter = 4,  // two tiles side by side across the flow, rotation = flow direction
     Processor = 5, // 2x2 machine, rotation = output side, Param = default recipe id (see Machines.cs)
     Plot = 6,      // farm plot, not rotatable, up to 16 plant cells (one per tile), the crop is in BuildingDef.Crop (see Farming.cs)
+    Well = 7,      // Param = feed radius in tiles: sprinklers within this distance run (see Farming.cs)
+    Sprinkler = 8, // Param = spray radius in tiles: plant cells within this distance are watered, if a well feeds the sprinkler
 }
 
 /// <summary>
 /// What a plot grows. Part of the plot's building definition, so a different crop is a different plot type.
 /// Times are in game hours (see <see cref="GameClock"/>). A plant is a seed for <see cref="SeedHours"/>, then growing,
-/// and ripe once <see cref="GrowHours"/> have passed since planting.
+/// and ripe once <see cref="GrowHours"/> have passed since planting. A crop that needs water (<see cref="WiltHours"/> above 0)
+/// only grows in hours when a running sprinkler covers it, and wilts after that many dry hours in a row.
 /// </summary>
 public readonly struct CropDef
 {
@@ -26,11 +29,13 @@ public readonly struct CropDef
     public readonly byte YieldMax;
     public readonly byte OutputItem;   // item type of the harvest
     public readonly byte Quality;      // grade of the harvest, 1 to 5
+    public readonly ushort WiltHours;  // dry hours in a row before the plant wilts. 0 = needs no water at all.
 
-    public CropDef(int seedCost, int seedHours, int growHours, int yieldMin, int yieldMax, int outputItem, int quality)
+    public CropDef(int seedCost, int seedHours, int growHours, int yieldMin, int yieldMax, int outputItem, int quality, int wiltHours = 0)
     {
         SeedCost = seedCost; SeedHours = (ushort)seedHours; GrowHours = (ushort)growHours;
         YieldMin = (byte)yieldMin; YieldMax = (byte)yieldMax; OutputItem = (byte)outputItem; Quality = (byte)quality;
+        WiltHours = (ushort)wiltHours;
     }
 }
 

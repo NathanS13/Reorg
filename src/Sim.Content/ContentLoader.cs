@@ -129,6 +129,8 @@ public static class ContentLoader
                 int w = Small(size[0], "building '" + id + "' width"), h = Small(size[1], "building '" + id + "' height");
                 bool rot = !b.TryGetProperty("rotatable", out JsonElement rv) || rv.ValueKind != JsonValueKind.False;
                 int param = b.TryGetProperty("param", out _) ? Int(b, "param", 0, int.MaxValue, "building '" + id + "'") : 0;
+                if (kinds[i + 1] == BuildingKind.Well || kinds[i + 1] == BuildingKind.Sprinkler)
+                    param = Int(b, "radius", 1, 32, "building '" + id + "'");
                 if (kinds[i + 1] == BuildingKind.Processor)
                 {
                     string rname = Str(b, "recipe");
@@ -168,7 +170,7 @@ public static class ContentLoader
             s.WriteU16(d.Id); s.WriteU8(d.Width); s.WriteU8(d.Height); s.WriteBool(d.Rotatable); s.WriteU8((byte)d.Kind); s.WriteI32(d.Param); s.WriteI32(d.Cost);
             CropDef c = d.Crop;
             s.WriteI32(c.SeedCost); s.WriteU16(c.SeedHours); s.WriteU16(c.GrowHours);
-            s.WriteU8(c.YieldMin); s.WriteU8(c.YieldMax); s.WriteU8(c.OutputItem); s.WriteU8(c.Quality);
+            s.WriteU8(c.YieldMin); s.WriteU8(c.YieldMax); s.WriteU8(c.OutputItem); s.WriteU8(c.Quality); s.WriteU16(c.WiltHours);
         }
         s.WriteI32(recipes.Length);
         for (int i = 1; i < recipes.Length; i++)
@@ -234,7 +236,8 @@ public static class ContentLoader
         int yMin = Int(c, "yieldMin", 1, 20, where), yMax = Int(c, "yieldMax", 1, 20, where);
         if (yMax < yMin) throw new ContentException(where + ": yieldMax must be at least yieldMin");
         int quality = Int(c, "quality", Item.MinQuality, Item.MaxQuality, where);
-        return new CropDef(seedCost, seedHours, growHours, yMin, yMax, output, quality);
+        int wilt = c.TryGetProperty("wiltHours", out _) ? Int(c, "wiltHours", 0, 10_000, where) : 0;   // 0 = needs no water
+        return new CropDef(seedCost, seedHours, growHours, yMin, yMax, output, quality, wilt);
     }
 
     private static int Small(JsonElement v, string where)
@@ -264,6 +267,8 @@ public static class ContentLoader
             case "splitter": return BuildingKind.Splitter;
             case "processor": return BuildingKind.Processor;
             case "plot": return BuildingKind.Plot;
+            case "well": return BuildingKind.Well;
+            case "sprinkler": return BuildingKind.Sprinkler;
             default: throw new ContentException("building '" + building + "': unknown kind '" + text + "'");
         }
     }

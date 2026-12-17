@@ -161,4 +161,25 @@ public class ContentTests
         Assert.Contains("missing field 'crop'", Msg(WithPlot(GoodPlot, crop: "\"note\": 1")));
         Assert.Contains("only a plot can have a crop", Msg(WithPlot("\"size\": [1, 1], \"kind\": \"belt\"")));
     }
+
+    [Fact]
+    public void TheShippedWaterBuildingsAndWiltWindowLoad()
+    {
+        var c = ContentLoader.LoadFile(ShippedPath);
+        var well = c.Buildings[c.BuildingId("well")];
+        var sprinkler = c.Buildings[c.BuildingId("sprinkler")];
+        Assert.Equal(BuildingKind.Well, well.Kind); Assert.Equal(12, well.Param); Assert.Equal(3000, well.Cost);
+        Assert.Equal(BuildingKind.Sprinkler, sprinkler.Kind); Assert.Equal(5, sprinkler.Param); Assert.Equal(800, sprinkler.Cost);
+        Assert.Equal(8, c.Buildings[c.BuildingId("cannabis_plot")].Crop.WiltHours);
+    }
+
+    [Fact]
+    public void WaterBuildingsNeedARadius()
+    {
+        string Msg(string json) => Assert.Throws<ContentException>(() => ContentLoader.Parse(json)).Message;
+        string well = "\"size\": [1, 1], \"rotatable\": false, \"kind\": \"well\"";
+        Assert.Contains("missing field 'radius'", Msg(WithPlot(well, crop: "\"note\": 1")));
+        Assert.Contains("'radius' must be an integer from 1 to 32", Msg(WithPlot(well + ", \"radius\": 0", crop: "\"note\": 1")));
+        Assert.Equal(7, ContentLoader.Parse(WithPlot(well + ", \"radius\": 7", crop: "\"note\": 1")).Buildings[2].Param);
+    }
 }

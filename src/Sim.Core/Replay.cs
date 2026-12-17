@@ -71,7 +71,7 @@ public sealed class ReplayData
 public sealed class ReplayWriter : IDisposable
 {
     public const uint Magic = 0x50_45_52_53; // bytes "SREP"
-    public const int Version = 3;
+    public const int Version = 4;
     private const byte RecBatch = 1, RecHash = 2, RecEnd = 255;
     public const int MaxBatchCommands = 100_000;
 

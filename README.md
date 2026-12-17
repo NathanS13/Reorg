@@ -142,7 +142,7 @@ Decisions are in `docs/M1-DECISIONS.md`.
 - [x] 2. Game-day clock (12,000 ticks)
 - [x] 3. Items with quality (the belt item variant byte)
 - [x] 4. Plots and plants
-- [ ] 5. Water: wells and sprinklers
+- [x] 5. Water: wells and sprinklers
 - [ ] 6. Harvester and planter machines
 - [ ] 7. Quality recipes, packager, gummy line
 - [ ] 8. Dealer and market (one district)

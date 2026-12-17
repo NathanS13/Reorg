@@ -45,10 +45,23 @@ Revisit each item marked "revisit" after the first playtest.
 
 - A plot is one building (`kind: "plot"`, 4x4, not rotatable) with one plant cell per tile, at most 16. Cells are not entities: their state (stage, hours grown, grade) sits in arrays indexed by plot entity and cell, saved and hashed with the entities, only for plots that exist. That keeps saves sparse and the plant count cheap.
 - **The crop belongs to the plot type** (`crop` object in `content.json`: seed cost, seed hours, grow hours, yield range, output item, grade). A different crop, or a breeding plot later, is a different plot type, so no separate crop table has to be passed around.
-- Stages: Empty, Seed, Growing, Ripe, plus Wilted, which is reserved for the water step. Plants grow once per game hour (every 500 ticks), not every tick. Starting values for cannabis: 6 hours as a seed, ripe at 36 hours (a game day and a half, about 5 real minutes), 2 to 4 flowers a cell, grade 3, seeds 200 cents a cell, plot 5,000 cents. All of these are guesses for step 12 to tune.
+- Stages: Empty, Seed, Growing, Ripe, plus Wilted (step 5). Plants grow once per game hour (every 500 ticks), not every tick. Starting values for cannabis: 6 hours as a seed, ripe at 36 hours (a game day and a half, about 5 real minutes), 2 to 4 flowers a cell, grade 3, seeds 200 cents a cell, plot 5,000 cents. All of these are guesses for step 12 to tune.
 - Hand actions, new commands: `PlantSeed` (the planter pays), `Harvest` (the crop goes onto the avatar's carry stack) and `Deposit` (carried items go into a machine, sink or belt). Any player can work any plot; ownership only matters for refunds. The avatar must be within 3.5 tiles of the tile's centre.
 - **Avatars now carry one stack** (one kind and grade of item, up to 40). Harvest needs room for the biggest possible yield and refuses if the hands hold a different item. Leaving the game drops the stack. This was not in the spec table; it is what makes "a player can earn the first money by hand" possible.
 - Yield uses its own random stream (`SystemId.Farming`), drawn once per successful harvest, so refused commands never move it.
 - Formats: world snapshot, replay and network protocol are now version 3 (new avatar carry fields, one more random stream, plant cells). The golden replay was re-recorded.
 - Demolishing a plot refunds the plot and loses its plants (seeds are not refunded).
+
+## Water (M1 step 5, implemented)
+
+- Two new building kinds, both 1x1 and not rotatable: a **well** (`kind: "well"`, `radius` = how far its water reaches) and a **sprinkler** (`kind: "sprinkler"`, `radius` = how far it sprays). No pipes (the decision from the M1 questions; re-evaluate after playtest). Starting values: well radius 12, 3,000 cents; sprinkler radius 5, 800 cents.
+- A sprinkler **runs** while at least one well is within the well's radius of it. A sprinkler **covers** a plant cell if the cell is within the sprinkler's radius. Both tests use whole tiles and squared distance (`dx*dx + dy*dy <= r*r`), measured between building origin tiles for well and sprinkler, and from the sprinkler's tile to the cell's tile for plants. No floats. `World.WaterCovers(x, y)` answers the second question for the client's water overlay.
+- Water is checked once per game hour, with the growth step. Each hour a Seed or Growing plant that is covered grows one hour and its dry counter resets to 0. An uncovered plant does **not grow** and its dry counter goes up by one. When the dry counter reaches the crop's `wiltHours` (cannabis: 8), the plant is **Wilted** and stays that way. Ripe plants need no more water, so they never wilt.
+- So a short outage costs growth time but not the plant: a plant that gets water again before its dry window runs out starts over with a dry counter of 0, and keeps the hours it had already grown.
+- `wiltHours` belongs to the crop (0 means the crop needs no water, which is also what every step 4 test uses). It is in the content hash.
+- Harvesting a Wilted plant clears the cell: no yield, no random draw, and it works even with full hands. The cell can be planted again straight away. Seeds are not refunded.
+- Demolishing a well or sprinkler refunds it like any building; the effect on plants shows up at the next hour boundary.
+- Cost per hour is small: one pass to find the wells, one pass over the sprinklers (each marks the plot cells in its square), then the plant cells. Wet marks are scratch data, rebuilt every hour, so they are not saved. Only the per-cell dry counter is saved and hashed.
+- Formats: world snapshot, replay and network protocol are now version 4. The golden replay was re-recorded.
+- Open question for playtesting: whether 5 tiles of spray and 8 dry hours (a third of a game day) feel right. Both are plain numbers in `content.json`.
 
