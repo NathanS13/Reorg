@@ -10,6 +10,10 @@ namespace Reorg.Tools.Commands;
 /// <summary>Replay verification and comparison (M0 spec section 8). Exit criterion 3 rests on the replay check.</summary>
 internal static class ReplayCommands
 {
+    /// <summary>"day 3, 07:12": the day counts from 1 for people, 24 hours of 60 minutes.</summary>
+    internal static string GameTime(uint tick)
+        => $"day {GameClock.DayOf(tick) + 1}, {GameClock.HourOf(tick):D2}:{GameClock.MinuteOf(tick):D2}";
+
     public static int Replay(Args a)
     {
         if (a.Positional.Count != 1) throw new ArgException("usage: replay <file> [--stop TICK] [--content FILE]");
@@ -34,6 +38,8 @@ internal static class ReplayCommands
         double seconds = Math.Max(clock.Elapsed.TotalSeconds, 0.001);
         Console.WriteLine($"ran ticks {r.StartTick} to {r.EndTick} in {seconds:F2} s ({ran / seconds:F0} ticks/s), compared {r.HashesChecked} recorded hashes");
         Console.WriteLine($"state hash at tick {r.EndTick}: {r.FinalHash}  (tiles {r.FinalHash.Tiles:X16}, entities {r.FinalHash.Entities:X16}, avatars {r.FinalHash.Avatars:X16}, belts {r.FinalHash.Belts:X16}, economy {r.FinalHash.Economy:X16}, rng {r.FinalHash.Rng:X16}, meta {r.FinalHash.Meta:X16})");
+
+        Console.WriteLine($"game time at tick {r.EndTick}: {GameTime(r.EndTick)}  ({GameClock.TicksPerDay} ticks to a game day)");
 
         if (r.Ok)
         {

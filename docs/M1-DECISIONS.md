@@ -20,3 +20,12 @@ Revisit each item marked "revisit" after the first playtest.
 - Every entity records its owner (the player who placed it). Demolishing refunds `World.RefundPercent` (100) of the cost to the **owner**, not the player who removed it.
 - The Economy sub-hash covers wallets and the funded flags, so a desync report can say "economy".
 - Format versions bumped: world snapshot 2, replay 2, protocol 2. The golden replay was re-recorded.
+
+## Game clock (M1 step 2, implemented)
+
+- Game time is derived from the tick counter (`GameClock`, `World.Day`, `Hour`, `Minute`, `TickOfDay`). There is no separate clock state, so nothing was added to snapshots or hashes and no format version changed. A loaded or joining world cannot disagree about the day, because it cannot disagree about the tick.
+- 1 day = 12,000 ticks = 24 hours of 500 ticks. Days count from 0 in the sim; a HUD shows `Day + 1`.
+- Daily or hourly work runs inside `World.Step` with `if (GameClock.IsDayStart(Tick))` or `IsHourStart(Tick)`. `Tick` is the tick being simulated, and it is bumped last.
+- Changing `GameClock.TicksPerDay` changes when daily events happen, so it needs the golden replay re-recorded like any rule change.
+- The `replay` tool prints the game time at the last tick it ran.
+

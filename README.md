@@ -139,7 +139,7 @@ and a Host/Join session with the Godot client ran with no desync (results in `do
 ## M1 status (factory core)
 Decisions are in `docs/M1-DECISIONS.md`.
 - [x] 1. Economy core: integer money, per-player wallets, costs and refunds, Economy sub-hash, format version bump
-- [ ] 2. Game-day clock (12,000 ticks)
+- [x] 2. Game-day clock (12,000 ticks)
 - [ ] 3. Items with quality (the belt item variant byte)
 - [ ] 4. Plots and plants
 - [ ] 5. Water: wells and sprinklers
