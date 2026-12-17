@@ -33,7 +33,7 @@ internal static class ReplayCommands
         uint ran = r.EndTick - r.StartTick;
         double seconds = Math.Max(clock.Elapsed.TotalSeconds, 0.001);
         Console.WriteLine($"ran ticks {r.StartTick} to {r.EndTick} in {seconds:F2} s ({ran / seconds:F0} ticks/s), compared {r.HashesChecked} recorded hashes");
-        Console.WriteLine($"state hash at tick {r.EndTick}: {r.FinalHash}  (tiles {r.FinalHash.Tiles:X16}, entities {r.FinalHash.Entities:X16}, avatars {r.FinalHash.Avatars:X16}, belts {r.FinalHash.Belts:X16}, rng {r.FinalHash.Rng:X16}, meta {r.FinalHash.Meta:X16})");
+        Console.WriteLine($"state hash at tick {r.EndTick}: {r.FinalHash}  (tiles {r.FinalHash.Tiles:X16}, entities {r.FinalHash.Entities:X16}, avatars {r.FinalHash.Avatars:X16}, belts {r.FinalHash.Belts:X16}, economy {r.FinalHash.Economy:X16}, rng {r.FinalHash.Rng:X16}, meta {r.FinalHash.Meta:X16})");
 
         if (r.Ok)
         {

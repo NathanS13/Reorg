@@ -136,7 +136,8 @@ public static class ContentLoader
                     if (rid <= 0) throw new ContentException("building '" + id + "': unknown recipe '" + rname + "'");
                     param = rid;
                 }
-                defs[i + 1] = new BuildingDef((ushort)(i + 1), (byte)w, (byte)h, rot, kinds[i + 1], param);
+                int cost = b.TryGetProperty("cost", out _) ? Int(b, "cost", 0, 100_000_000, "building '" + id + "'") : 0;
+                defs[i + 1] = new BuildingDef((ushort)(i + 1), (byte)w, (byte)h, rot, kinds[i + 1], param, cost);
             }
 
             RecipeDef[] recipeArr = recipes.ToArray();
@@ -156,7 +157,7 @@ public static class ContentLoader
         {
             BuildingDef d = defs[i];
             Text(s, buildingNames[i]);
-            s.WriteU16(d.Id); s.WriteU8(d.Width); s.WriteU8(d.Height); s.WriteBool(d.Rotatable); s.WriteU8((byte)d.Kind); s.WriteI32(d.Param);
+            s.WriteU16(d.Id); s.WriteU8(d.Width); s.WriteU8(d.Height); s.WriteBool(d.Rotatable); s.WriteU8((byte)d.Kind); s.WriteI32(d.Param); s.WriteI32(d.Cost);
         }
         s.WriteI32(recipes.Length);
         for (int i = 1; i < recipes.Length; i++)

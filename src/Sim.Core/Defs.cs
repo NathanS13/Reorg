@@ -29,9 +29,10 @@ public readonly struct BuildingDef
     public readonly bool Rotatable;
     public readonly BuildingKind Kind;
     public readonly int Param;
+    public readonly int Cost;        // build cost in cents, 0 = free (M1 spec step 1)
 
-    public BuildingDef(ushort id, byte width, byte height, bool rotatable, BuildingKind kind = BuildingKind.Inert, int param = 0)
+    public BuildingDef(ushort id, byte width, byte height, bool rotatable, BuildingKind kind = BuildingKind.Inert, int param = 0, int cost = 0)
     {
-        Id = id; Width = width; Height = height; Rotatable = rotatable; Kind = kind; Param = param;
+        Id = id; Width = width; Height = height; Rotatable = rotatable; Kind = kind; Param = param; Cost = cost;
     }
 }

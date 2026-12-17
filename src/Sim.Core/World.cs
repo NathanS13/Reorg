@@ -11,7 +11,7 @@ public sealed partial class World
     public const int ChunkSize = 32;
     public const int ChunkTiles = ChunkSize * ChunkSize;
     public const byte ServerPlayer = 255;
-    public const int FormatVersion = 1;
+    public const int FormatVersion = 2;
 
     /// <summary>Avatar speed: 4.5 tiles per second at 60 ticks per second = 0.075 tiles per tick (4915 / 65536).</summary>
     public static readonly Fx AvatarSpeed = Fx.FromRaw(4915);
@@ -136,7 +136,9 @@ public sealed partial class World
             if (c.Type == CommandType.PlayerJoin)
             {
                 if (Avatars.Active[slot]) return false;
+                if (c.P1 < 0) return false; // P1 = starting cash in cents
                 Avatars.Active[slot] = true;
+                GrantStartingCash(slot, c.P1);
                 _lastSeq[slot] = 0; // a new occupant of the slot starts a fresh sequence; the server numbers commands per connection
                 Avatars.X[slot] = Fx.FromInt(Width / 2);
                 Avatars.Y[slot] = Fx.FromInt(Height / 2);
@@ -182,9 +184,10 @@ public sealed partial class World
     {
         if (!CanPlace(c.P0, c.P1, c.P2, c.P3)) return false;
         TryGetDef(c.P0, out var def);
+        if (!TryCharge(AccountOf(c.Player), def.Cost)) return false; // validated above, so a dropped command never costs money
         int rot = c.P3;
         Footprint(def, rot, out int w, out int h);
-        var id = Entities.Create(def.Id, c.P1, c.P2, (byte)rot);
+        var id = Entities.Create(def.Id, c.P1, c.P2, (byte)rot, c.Player);
         SetFootprint(c.P1, c.P2, w, h, id.Index + 1);
         if (def.Kind == BuildingKind.Processor) Entities.SetB(id.Index, def.Param & 0xFFFF); // default recipe
         return true;
@@ -196,6 +199,7 @@ public sealed partial class World
         if (!Entities.IsValid(id)) return false;
         TryGetDef(Entities.TypeOf(id.Index), out var def);
         Footprint(def, Entities.RotOf(id.Index), out int w, out int h);
+        RefundOwner(Entities.OwnerOf(id.Index), def.Cost);
         ClearSlots(Entities.XOf(id.Index), Entities.YOf(id.Index), w, h, -1, -1, 0, 0);
         SetFootprint(Entities.XOf(id.Index), Entities.YOf(id.Index), w, h, 0);
         Entities.Destroy(id);
@@ -251,12 +255,13 @@ public sealed partial class World
         _hash.Reset(); Entities.WriteState(_hash); ulong entities = _hash.Hash;
         _hash.Reset(); Avatars.WriteState(_hash); ulong avatars = _hash.Hash;
         _hash.Reset(); WriteBelts(_hash); ulong belts = _hash.Hash;
+        _hash.Reset(); WriteEconomy(_hash); ulong economy = _hash.Hash;
         _hash.Reset(); WriteRng(_hash); ulong rng = _hash.Hash;
         _hash.Reset(); WriteMeta(_hash); ulong meta = _hash.Hash;
 
         _hash.Reset();
-        _hash.WriteU64(tiles); _hash.WriteU64(entities); _hash.WriteU64(avatars); _hash.WriteU64(belts); _hash.WriteU64(rng); _hash.WriteU64(meta);
-        return new WorldHash(_hash.Hash, tiles, entities, avatars, belts, rng, meta);
+        _hash.WriteU64(tiles); _hash.WriteU64(entities); _hash.WriteU64(avatars); _hash.WriteU64(belts); _hash.WriteU64(economy); _hash.WriteU64(rng); _hash.WriteU64(meta);
+        return new WorldHash(_hash.Hash, tiles, entities, avatars, belts, economy, rng, meta);
     }
 
     private void WriteTiles(CanonSink s)

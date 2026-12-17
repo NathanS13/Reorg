@@ -65,13 +65,13 @@ public sealed class ReplayData
 /// <summary>
 /// Replay file format (M0 spec section 8): header, then one record per tick batch and one per recorded hash.
 ///   header : magic "SREP", version, content hash, seed, chunks x, chunks y, start tick, has-snapshot flag, [length, snapshot bytes]
-///   record : 1 = batch (tick, count, commands), 2 = hash (tick, 7 sub-hashes), 255 = end
+///   record : 1 = batch (tick, count, commands), 2 = hash (tick, 8 sub-hashes), 255 = end
 /// Batches must be consecutive from StartTick, and a hash record at tick T means "state after T steps".
 /// </summary>
 public sealed class ReplayWriter : IDisposable
 {
     public const uint Magic = 0x50_45_52_53; // bytes "SREP"
-    public const int Version = 1;
+    public const int Version = 2;
     private const byte RecBatch = 1, RecHash = 2, RecEnd = 255;
     public const int MaxBatchCommands = 100_000;
 

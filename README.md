@@ -136,6 +136,21 @@ Remove it again. The exit review procedure (`docs/M0-EXIT-REVIEW.md`) also descr
 M0 is done. All six exit criteria pass, the replay agrees across Windows and Linux, CI is green, both mutations are caught,
 and a Host/Join session with the Godot client ran with no desync (results in `docs/M0-EXIT-REVIEW.md`).
 
+## M1 status (factory core)
+Decisions are in `docs/M1-DECISIONS.md`.
+- [x] 1. Economy core: integer money, per-player wallets, costs and refunds, Economy sub-hash, format version bump
+- [ ] 2. Game-day clock (12,000 ticks)
+- [ ] 3. Items with quality (the belt item variant byte)
+- [ ] 4. Plots and plants
+- [ ] 5. Water: wells and sprinklers
+- [ ] 6. Harvester and planter machines
+- [ ] 7. Quality recipes, packager, gummy line
+- [ ] 8. Dealer and market (one district)
+- [ ] 9. Bots run the economy; real costs and starting cash in content
+- [ ] 10. Save, load, join and replay with the economy; re-record the golden replay
+- [ ] 11. Client: build menu, HUD, market panel, overlays
+- [ ] 12. Tuning and the M1 exit review
+
 ## VS Code setup
 1. Install **VS Code**, the **.NET 8 runtime and .NET 10 SDK** and **Godot 4.8 .NET**.
 2. File, Open Folder, pick the repo root (the folder with `Reorg.sln`). Accept the recommended extensions

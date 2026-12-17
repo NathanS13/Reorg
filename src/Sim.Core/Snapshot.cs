@@ -25,6 +25,7 @@ public sealed partial class World
         for (int i = 0; i < _lastSeq.Length; i++) s.WriteU32(_lastSeq[i]);
         for (int i = 0; i < _rng.Length; i++) { s.WriteU64(_rng[i].State); s.WriteU64(_rng[i].Inc); }
         Avatars.WriteState(s);
+        WriteEconomy(s);
         Entities.WriteState(s);
 
         // Belt slots are mostly empty, so write only the occupied ones.
@@ -68,6 +69,7 @@ public sealed partial class World
             w._rng[i] = new Pcg32 { State = state, Inc = inc };
         }
         w.Avatars.ReadState(r);
+        w.ReadEconomy(r);
         w.Entities.ReadState(r);
         w.RebuildOccupancy();
 

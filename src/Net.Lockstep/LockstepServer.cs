@@ -23,6 +23,8 @@ public sealed class ServerOptions
     /// <summary>A client whose hash report is this many ticks overdue is disconnected.</summary>
     public int MaxLagTicks = 600;
     public int MaxPlayers = Avatars.MaxPlayers;
+    /// <summary>Cash in cents each wallet receives when its player first joins. Zero until M1 step 9 sets real values.</summary>
+    public int StartingCash;
     /// <summary>How many recent ticks of commands go into a desync diagnostic.</summary>
     public int DiagnosticTicks = 300;
     /// <summary>Do not advance the world while nobody is connected.</summary>
@@ -151,7 +153,7 @@ public sealed class LockstepServer : IDisposable
         SendJoinPackage(cl);
         cl.Live = true;
         cl.JoinTick = World.Tick;
-        _incoming.Add(new Command(0, World.ServerPlayer, ++_serverSeq, CommandType.PlayerJoin, slot));
+        _incoming.Add(new Command(0, World.ServerPlayer, ++_serverSeq, CommandType.PlayerJoin, slot, _o.StartingCash));
         Log("'" + cl.Name + "' joined as slot " + slot + " at tick " + World.Tick);
     }
 
@@ -309,7 +311,7 @@ public sealed class LockstepServer : IDisposable
             string who = e.Slot == World.ServerPlayer ? "server" : "slot " + e.Slot;
             string diff = e.Slot == World.ServerPlayer ? "" : "  first difference from server: " + (e.Hash.FirstDifference(server) ?? "none");
             sb.AppendLine(who + ": full " + e.Hash + " tiles " + e.Hash.Tiles.ToString("X16") + " entities " + e.Hash.Entities.ToString("X16")
-                + " avatars " + e.Hash.Avatars.ToString("X16") + " belts " + e.Hash.Belts.ToString("X16") + " rng " + e.Hash.Rng.ToString("X16")
+                + " avatars " + e.Hash.Avatars.ToString("X16") + " belts " + e.Hash.Belts.ToString("X16") + " economy " + e.Hash.Economy.ToString("X16") + " rng " + e.Hash.Rng.ToString("X16")
                 + " meta " + e.Hash.Meta.ToString("X16") + diff);
         }
         sb.AppendLine();

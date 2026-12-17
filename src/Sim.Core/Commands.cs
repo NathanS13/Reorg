@@ -13,7 +13,7 @@ public enum CommandType : byte
     MoveAvatar = 5,       // P0 = direction x, P1 = direction y (clamped to -1..1)
 
     // Server-issued only (Player must be World.ServerPlayer). They keep joins and leaves inside the ordered stream.
-    PlayerJoin = 250,     // P0 = slot
+    PlayerJoin = 250,     // P0 = slot, P1 = starting cash in cents (granted once per wallet)
     PlayerLeave = 251,    // P0 = slot
 }
 

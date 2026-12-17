@@ -6,3 +6,13 @@
 
 Commit the file. Record it again whenever simulation rules or `data/content.json` change on purpose.
 Until it exists the golden tests pass without checking anything.
+
+## History
+
+| When | Why | Final hash |
+|---|---|---|
+| M0 | First recording, 3 bots plus a late joiner, 10800 ticks | 55AC5153E841586A |
+| M1 step 1 | Economy added: new sub-hash, snapshot and replay format version 2 | A7C14850E810EF2F |
+
+A version bump makes the old file unreadable on purpose ("unsupported replay version"), so the golden tests fail until it is recorded again.
+After recording, CI replays it on Linux and Windows, which is the cross-platform check.

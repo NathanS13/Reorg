@@ -8,7 +8,7 @@ namespace Reorg.Net.Tests;
 
 public class MessageTests
 {
-    private static WorldHash SomeHash(ulong salt) => new(salt, salt + 1, salt + 2, salt + 3, salt + 4, salt + 5, salt + 6);
+    private static WorldHash SomeHash(ulong salt) => new(salt, salt + 1, salt + 2, salt + 3, salt + 4, salt + 5, salt + 6, salt + 7);
 
     private static T RoundTrip<T>(T message) where T : NetMessage
     {
