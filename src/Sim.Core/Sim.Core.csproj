@@ -9,5 +9,6 @@
     <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="3.3.4" PrivateAssets="all" />
     <AdditionalFiles Include="BannedSymbols.txt" />
     <InternalsVisibleTo Include="Sim.Core.Tests" />
+    <InternalsVisibleTo Include="Sim.Tools" /> <!-- the benchmark plants 2,000 seeds for free -->
   </ItemGroup>
 </Project>

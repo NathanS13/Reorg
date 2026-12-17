@@ -76,7 +76,7 @@ Record below which tests failed. If a mutation does not make a test fail, that i
 
 - [x] `dotnet test Reorg.sln` green on Windows (Debug locally, Debug and Release in CI)
 - [x] CI green on Windows and Linux, including the golden replay (2026-12-15)
-- [x] `exit-review` full run: all six PASS (attach `docs/exit-review-results.md`)
+- [x] `exit-review` full run: all six PASS (attach `docs/M0-exit-review-results.md`; the command's `--report docs/exit-review-results.md` now holds the latest M1 results, so that M0 run is kept under its own name)
 - [x] Replay checked on a second OS (WSL Ubuntu), same final hash
 - [x] Both mutations caught
 - [x] A real session with the Godot client: Host and Join (two instances on one PC, localhost), both placed buildings, 211 hashes checked, no desync report (2026-12-15). A true two-machine session is still worth doing once.

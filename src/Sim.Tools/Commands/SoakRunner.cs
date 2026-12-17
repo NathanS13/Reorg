@@ -41,6 +41,8 @@ internal sealed class SoakResult
     public double Seconds;
     /// <summary>Cents the markets paid out in all, and the wallets' total at the end.</summary>
     public long Revenue, Wallets;
+    /// <summary>What the markets had paid, and what the wallets held, at the moment the late joiner arrived (0 when nobody joined).</summary>
+    public long RevenueAtJoin, WalletsAtJoin;
     /// <summary>One line per farm bot: its stage, site and how many sites it abandoned.</summary>
     public readonly List<string> FarmReports = new();
 }
@@ -90,7 +92,13 @@ internal static class SoakRunner
             long t = 0;
             for (; t < total && !session.Server.Halted; t++)
             {
-                if (t == joinAt) joiner = session.AddClient("joiner", MakeBot(cfg.Players));
+                if (t == joinAt)
+                {
+                    World now = session.Server.World;
+                    result.RevenueAtJoin = now.MarketRevenue();
+                    for (int p = 0; p < Avatars.MaxPlayers; p++) result.WalletsAtJoin += now.Balance(p);
+                    joiner = session.AddClient("joiner", MakeBot(cfg.Players));
+                }
                 session.Step();
                 if ((t + 1) % reportEvery == 0) Report(cfg.Out, session, t + 1, clock);
             }

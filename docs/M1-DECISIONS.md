@@ -138,3 +138,68 @@ The client is still only a viewer and a command sender: every rule stays in `Sim
 - **Demo factory.** The offline game used to start with the M0 demo factory. It now starts empty (the player starts with nothing); `--demo` after `--` brings the demo back.
 - **Verification.** `build client` compiles. Nothing in step 11 can be run from my side, because Godot cannot run in this environment, so the look and feel is **untested**. The check is: Host and Join on two copies, both build a farm and sell, no desync in the HUD.
 - **Known rough edges.** Hover and hint text are plain labels; no sound; no tooltips on the palette buttons. All are cut before M1 exit unless the playtest says they matter.
+
+## Tuning and the M1 exit review (M1 step 12, implemented)
+
+### What was wrong with the first numbers
+
+`data/content.json` had a first guess at every price. A model of one farm, and then a `FarmBot` run, showed the guess did not work: one plot gives about 48 fresh flowers per crop cycle (16 cells, 2 to 4 flowers each, a cycle is about 19,000 ticks or 1.6 game days), the seeds for it cost 3,200 cents, and the corner dealer's old prices (130 cents for a grade 3 flower, demand falling 2% of itself per sale) paid about as much as the seeds. The farm never saved up the 26,700 cents for the dryer, trimmer, packager and flower dealer. The tests had passed because they only asked for "some revenue".
+
+### What changed
+
+Only the two flower dealers. Everything else (starting cash 25,000, game day 12,000 ticks, crop 36 hours, seed 200, every building cost and recipe time, the gummy dealer) is as before.
+
+| Dealer | Item | Base price by grade 1 to 5 (cents) | Drop per sale | Recovery per day |
+|---|---|---|---|---|
+| `corner_dealer` | fresh flower | was 60, 90, 130, 180, 250; now **120, 180, 260, 360, 500** | was 2.00%; now **1.00%** | 30 points (unchanged) |
+| `flower_dealer` | flower bag | was 900, 1,400, 2,000, 2,800, 4,000; now **1,500, 2,400, 3,400, 4,500, 6,500** | was 1.50%; now **1.00%** | 30 points (unchanged) |
+
+Why these values: the corner dealer has to pay for the first cycle's seeds and leave enough to save for the chain within about 20 minutes (a grade 3 flower at 260 cents against 67 cents of seeds per flower), and a bag (nine flowers) has to be worth about twice nine raw flowers, so processing pays for its 24,000 cents of machines and also lifts the cap on how much one market takes. Each market takes about 30 items a day at near full price (30 points of recovery against a 1% drop), so the raw flower market is full at about one plot and the bag market at about ten.
+
+### Measured (bot, Windows, Release; `economy` command and the exit review)
+
+One `FarmBot` from 25,000 cents, nothing carried by hand:
+
+| Event | Time |
+|---|---|
+| First sale (first harvest reaches the corner dealer) | 5:03 |
+| First game day that ends with an operating profit | 6:40 (end of game day 2) |
+| Chain finished (dryer, trimmer, packager, flower dealer standing) | 20:14 |
+| First flower bag sold | 20:52 |
+| Steady profit, last six game days, one plot line | about 136 dollars a day |
+
+A person will be slower than the bot, so the spec's targets (first profit about 10 minutes, full chain about 30) leave room; the playtest decides whether they are right.
+
+Daily profit swings because a crop cycle is 1.6 game days: some days have a harvest and some do not, so one day can show zero. The criterion is therefore the profit over the last six days together, with every one of them a day without construction. A shorter crop (24 hours, one game day) would smooth it, but that is a feel decision for after the playtest.
+
+### Market loop (criterion 6)
+
+The exit review replays the market rules on plain numbers (a copy of `Market.cs`, whose real behaviour the unit tests pin down) for offering 2 to 640 items a day at the best grade for 40 days, and subtracts what the items cost to make (worked out from the crop seeds, supplier prices and recipes in the content). Result per market, profit per game day:
+
+| Market | Cost to make one | Floor price (best grade) | Best rate | Profit at best rate | Profit at 640 a day |
+|---|---|---|---|---|---|
+| fresh flower | 67 cents | 25 cents | 40 a day | 122 dollars | -254 dollars |
+| flower bag | 600 cents | 325 cents | 40 a day | 1,697 dollars | -1,561 dollars |
+| gummy pack | 190 cents | 90 cents | 40 a day | 371 dollars | -595 dollars |
+
+So the best simple loop is profitable, it tops out near 40 a day, and flooding to the floor loses money because the floor price is below the cost of making the item. The review checks all three conditions and fails if the content ever breaks them (for example by a floor price above cost).
+
+### Speed
+
+The benchmark now plants 2,000 seeds: 125 plots with a well and a sprinkler each, every cell planted for free (`World.PlantEverything`, now visible to `Sim.Tools`). Worst tick 0.41 ms (average 0.10, 99th percentile 0.27) with 27,496 belt items, 1,000 machines and 2,000 plants, against the 8 ms budget.
+
+### New tools
+
+- `economy [--minutes 50] [--bots 1] [--cash CENTS] [--seed 1]`: farm bots play on a virtual clock; one table row per game day (wallets, what the markets paid, change, building count, whether the day was building or operating). This is the tuning tool: edit `data/content.json`, run it, read the timeline. It fails if nothing sells, if the first sale is later than 10 minutes, the first operating profit later than 12, the first bag later than 30, if any avatar carried an item, or if the last six game days are not operating days that together make money.
+- `exit-review` is now the M1 review (7 checks, see `docs/M1-EXIT-REVIEW.md`). `--quick` uses 12 minute soaks; the full run takes under a minute of real time.
+- `bench --plots N` (default 125).
+- Every tool run keeps a copy of its output in `sessions/last-run.txt`.
+
+### Not done and why
+
+- **The playtest.** It needs a person who has not seen the game, and Godot cannot be run from here. The client builds; nobody has looked at it.
+- **A second operating system** for the long replay (the golden replay already runs on Windows and Linux in CI).
+- **A bot that expands.** `FarmBot` builds one line and stops, so the bag market is never close to full in a soak. The market limits are shown by the model above, not by a bot hitting them.
+- **Belts are still free** (the M0 buildings have no cost). The farm line has no belts to pay for beyond two, so it does not change the timeline; pricing belts matters once the factory is big and is left for the playtest.
+- **The gummy unlock** (a cash purchase after first profit) is not gated: the buildings are on the build menu from the start. The gummy dealer's prices were not retuned.
+- The random bots wreck farms (the regression soak's markets pay nothing), so the economy is only judged by the all-farm runs.

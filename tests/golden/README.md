@@ -2,7 +2,7 @@
 
 `golden.replay` is a recorded session that the determinism tests replay on every machine. Record it with:
 
-    dotnet run -c Release --project src/Sim.Tools -- soak --minutes 3 --players 3 --join-at-minute 1 --replay tests/golden/golden.replay
+    dotnet run -c Release --project src/Sim.Tools -- soak --minutes 12 --players 3 --join-at-minute 8 --farm-bots 3 --replay tests/golden/golden.replay
 
 Commit the file. Record it again whenever simulation rules or `data/content.json` change on purpose.
 Until it exists the golden tests pass without checking anything.
@@ -20,6 +20,7 @@ Until it exists the golden tests pass without checking anything.
 | M1 step 7 | Machines get a third state word (extra recipe inputs), suppliers, the flower and gummy recipes in content. World snapshot, replay and protocol format version 5 | 02D74C735E629116 |
 | M1 step 8 | Dealers and the market: per-product demand is saved and hashed in the economy section, dealer buildings in content. World snapshot, replay and protocol format version 6 | E6881F3AC8FEFF63 |
 | M1 step 9 | Content gets `startingCash` (25,000 cents per wallet) and the soak now mixes bots: two of the three play the economy (`FarmBot`), one throws random commands, the late joiner farms. No format change | EF64170EC326FB76 |
+| M1 step 12 | Retuned prices (`corner_dealer` and `flower_dealer`), so the content hash changed, and a longer recording: 12 minutes, three farm bots and a late joiner at minute 8, so it now holds real sales, wallets, depressed markets and a join into a running economy. It is the same session that `exit-review --quick` records (`sessions/exit-review.replay`), so that file can be copied instead of running the soak. No format change | 7767FD6D8186A715 |
 
 A version bump makes the old file unreadable on purpose ("unsupported replay version"), so the golden tests fail until it is recorded again.
 After recording, CI replays it on Linux and Windows, which is the cross-platform check.

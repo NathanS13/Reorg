@@ -35,9 +35,9 @@
     { "id": "sweet_supplier", "size": [1, 1], "rotatable": true, "kind": "supplier", "item": "sweet_base", "quality": 3, "interval": 120, "price": 40, "cost": 1500 },
     { "id": "gel_supplier",   "size": [1, 1], "rotatable": true, "kind": "supplier", "item": "gel_base",   "quality": 3, "interval": 240, "price": 60, "cost": 1500 },
     { "id": "corner_dealer", "size": [2, 2], "rotatable": false, "kind": "dealer", "cost": 1500,
-      "market": { "item": "fresh_flower", "basePrices": [60, 90, 130, 180, 250], "dropBp": 200, "recoverBp": 3000, "floorBp": 500 } },
+      "market": { "item": "fresh_flower", "basePrices": [120, 180, 260, 360, 500], "dropBp": 100, "recoverBp": 3000, "floorBp": 500 } },
     { "id": "flower_dealer", "size": [2, 2], "rotatable": false, "kind": "dealer", "cost": 4000,
-      "market": { "item": "flower_bag", "basePrices": [900, 1400, 2000, 2800, 4000], "dropBp": 150, "recoverBp": 3000, "floorBp": 500 } },
+      "market": { "item": "flower_bag", "basePrices": [1500, 2400, 3400, 4500, 6500], "dropBp": 100, "recoverBp": 3000, "floorBp": 500 } },
     { "id": "gummy_dealer", "size": [2, 2], "rotatable": false, "kind": "dealer", "cost": 5000,
       "market": { "item": "gummy_pack", "basePrices": [500, 700, 950, 1300, 1800], "dropBp": 120, "recoverBp": 3000, "floorBp": 500 } }
   ],

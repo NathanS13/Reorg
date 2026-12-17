@@ -10,7 +10,7 @@ namespace Reorg.Determinism.Tests;
 /// and must reproduce every recorded hash. CI runs this on Windows and Linux.
 ///
 /// The recording lives at tests/golden/golden.replay. Record it with:
-///   dotnet run -c Release --project src/Sim.Tools -- soak --minutes 3 --players 3 --join-at-minute 1 --replay tests/golden/golden.replay
+///   dotnet run -c Release --project src/Sim.Tools -- soak --minutes 12 --players 3 --join-at-minute 8 --farm-bots 3 --replay tests/golden/golden.replay
 /// It must be recorded again whenever simulation rules or data/content.json change on purpose.
 /// While the file does not exist these tests pass without checking anything.
 /// </summary>

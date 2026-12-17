@@ -14,7 +14,7 @@ below refer to the M0 spec.
 ## Quick start
 ```
 dotnet build Reorg.sln
-dotnet test Reorg.sln                                  # 140 tests, a few of them take several seconds
+dotnet test Reorg.sln                                  # about 290 tests, the network ones take about a minute
 dotnet run -c Release --project src/Sim.Tools -- exit-review --quick
 ```
 Use `-c Release` for anything timing related (`bench`, `exit-review`, long soaks). Debug builds are several times slower.
@@ -25,12 +25,12 @@ src/Sim.Core        the simulation: Fx, Pcg32, World, belts, machines, snapshots
 src/Sim.Content     loads data/content.json, validates it, computes the content hash
 src/Net.Lockstep    protocol, transports (memory and TCP), LockstepServer, LockstepClient, bots, SimulatedSession
 src/Server          headless dedicated server (a thin shell around LockstepServer)
-src/Sim.Tools       console tools: factory, replay, hashdiff, soak, bot, bench, exit-review
+src/Sim.Tools       console tools: factory, replay, hashdiff, soak, bot, bench, economy, exit-review
 src/Client.Godot    the Godot 4.8 viewer: offline, host and join (not part of the solution, see below)
 src/Shared          command-line parsing shared by Server and Sim.Tools
 tests/              Sim.Core.Tests, Net.Lockstep.Tests, Determinism.Tests, golden/ (the recorded replay)
 data/content.json   items, buildings (ids are positions, starting at 1) and recipes
-docs/               M0-EXIT-REVIEW.md: how to measure and record the six exit criteria
+docs/               M0-EXIT-REVIEW.md and M1-EXIT-REVIEW.md: how to measure and record the exit criteria; M1-DECISIONS.md
 ```
 
 ## The tools
@@ -44,8 +44,11 @@ unreadable input, 2 the check failed. `--help` works everywhere.
 | `replay FILE [--stop TICK]` | Re-runs a recorded session headless and checks every recorded hash. |
 | `hashdiff A B` | Compares two replays (for example the same game recorded on two machines): first tick that differs, which part of the state, and the commands around it. |
 | `bot [--host 127.0.0.1] [--port 7777] [--seed 1] [--name bot] [--minutes 0]` | One real-time bot player for a running server. |
-| `bench [--ticks 1200] [--warmup 5000] [--cells 1000] [--loops 24] [--budget-ms 8]` | Builds 20,000+ belt items and 1,000 machines and times every tick. |
-| `exit-review [--minutes 60] [--quick] [--report FILE]` | Measures all six M0 exit criteria and prints PASS or FAIL for each. |
+| `bench [--ticks 1200] [--warmup 5000] [--cells 1000] [--loops 24] [--plots 125] [--budget-ms 8]` | Builds 20,000+ belt items, 1,000 machines and 2,000 plants and times every tick. |
+| `economy [--minutes 50] [--bots 1] [--cash CENTS] [--seed 1]` | Farm bots build and run the whole chain; one row per game day. The tool for tuning prices and times. |
+| `exit-review [--minutes 60] [--quick] [--report FILE]` | Measures the M1 exit criteria and prints PASS or FAIL for each. |
+
+Every run also keeps a copy of its output in `sessions/last-run.txt`.
 
 ### Server
 ```
@@ -108,7 +111,7 @@ CI builds it in a separate job (`dotnet build src/Client.Godot/Reorg.Client.cspr
 so a platform difference in the simulation fails the build. The tests pass without checking anything until the file exists.
 Record it once, then commit it:
 ```
-dotnet run -c Release --project src/Sim.Tools -- soak --minutes 3 --players 3 --join-at-minute 1 --replay tests/golden/golden.replay
+dotnet run -c Release --project src/Sim.Tools -- soak --minutes 12 --players 3 --join-at-minute 8 --farm-bots 3 --replay tests/golden/golden.replay
 ```
 Record it again whenever simulation rules or `data/content.json` change on purpose. The test names the first tick and part of the
 state that differs, and says when the content hash is the reason.
@@ -149,7 +152,10 @@ Decisions are in `docs/M1-DECISIONS.md`.
 - [x] 9. Bots run the economy; real costs and starting cash in content
 - [x] 10. Save, load, join and replay with the economy; re-record the golden replay
 - [x] 11. Client: build menu, HUD, market panel, overlays
-- [ ] 12. Tuning and the M1 exit review
+- [x] 12. Tuning and the M1 exit review (every measured criterion passes; the playtest and a second-OS replay are still manual)
+
+M1 is done on the bot side: the exit review passes all seven checks (`docs/M1-EXIT-REVIEW.md`, results in `docs/exit-review-results.md`),
+and both new mutations are caught. What is left is a human playtest of the Godot client and a replay on a second OS.
 
 ## VS Code setup
 1. Install **VS Code**, the **.NET 8 runtime and .NET 10 SDK** and **Godot 4.8 .NET**.

@@ -14,6 +14,8 @@ internal sealed class BenchSettings
     public int Warmup = 5000;
     public int Cells = 1000;
     public int Loops = 24;
+    /// <summary>Plots of 16 plants each, with a well and a sprinkler: 125 of them is the 2,000 plants of the M1 speed criterion.</summary>
+    public int Plots = 125;
     public double BudgetMs = 8;
     public int ChunksX = 10, ChunksY = 10;
     public TextWriter Out = Console.Out;
@@ -23,7 +25,7 @@ internal sealed class BenchResult
 {
     public readonly List<string> Failures = new();
     public bool Passed => Failures.Count == 0;
-    public int Entities, Machines, BeltItems;
+    public int Entities, Machines, BeltItems, Plants;
     public long Delivered;
     public double BuildSeconds;
     public double AvgMs, P50Ms, P99Ms, WorstMs;
@@ -33,7 +35,7 @@ internal sealed class BenchResult
 /// <summary>
 /// The large-factory benchmark (M0 spec section 8, exit criterion 5). It builds <c>Cells</c> small processor chains plus
 /// <c>Loops</c> belt rings of 36 by 36 tiles, each fed by a source that emits every tick and drained by a sink, so belts stay
-/// full and moving. Then it times <see cref="World.Step"/> tick by tick. The worst tick is the belt-step tick, so that is the number to watch.
+/// full and moving. Below them go <c>Plots</c> watered plots, every cell planted (M1: 2,000 plants). Then it times <see cref="World.Step"/> tick by tick. The worst tick is the belt-step tick, so that is the number to watch.
 /// </summary>
 internal static class BenchRunner
 {
@@ -41,6 +43,8 @@ internal static class BenchRunner
     private const int LoopPitch = LoopSize + 2;
     private const int CellWidth = 8, CellHeight = 3;
     private const int BatchSize = 500; // placement commands per tick while building
+    private const int FarmPitchX = 6, FarmPitchY = 5; // well, sprinkler and a 4x4 plot take 6 by 4 tiles
+    private const int BenchCash = 2_000_000_000;     // cents; enough to buy the whole benchmark
 
     public static BenchResult Run(ContentData content, BenchSettings cfg)
     {
@@ -62,6 +66,15 @@ internal static class BenchRunner
         int cellColumns = Math.Max(1, (world.Width - 2) / CellWidth);
         int cellRows = (cfg.Cells + cellColumns - 1) / cellColumns;
         if (cfg.Loops > 0 && world.Width < LoopPitch + 2) { result.Failures.Add("the world is too narrow for a belt ring; use a larger --chunks"); return result; }
+        ushort plot = 0, well = 0, sprinkler = 0;
+        if (cfg.Plots > 0)
+        {
+            plot = content.BuildingId("cannabis_plot"); well = content.BuildingId("well"); sprinkler = content.BuildingId("sprinkler");
+        }
+        int farmTop = cellsTop + cellRows * CellHeight + 2;
+        int farmColumns = Math.Max(1, (world.Width - 2) / FarmPitchX);
+        int farmRows = (cfg.Plots + farmColumns - 1) / farmColumns;
+        if (cfg.Plots > 0 && farmTop + farmRows * FarmPitchY > world.Height) { result.Failures.Add("the plots do not fit in a " + world.Width + "x" + world.Height + " world; use a larger --chunks or fewer plots"); return result; }
         if (cellsTop + cellRows * CellHeight > world.Height) { result.Failures.Add("the factory does not fit in a " + world.Width + "x" + world.Height + " world; use a larger --chunks or fewer cells and loops"); return result; }
 
         // ---- commands, in the order they will be applied ----
@@ -96,10 +109,18 @@ internal static class BenchRunner
             cellSinks.Add((x + 6, y));
         }
 
+        for (int n = 0; n < cfg.Plots; n++)
+        {
+            int gx = 2 + (n % farmColumns) * FarmPitchX, gy = farmTop + (n / farmColumns) * FarmPitchY;
+            commands.Add((well, gx, gy, 0));
+            commands.Add((sprinkler, gx + 1, gy + 1, 0));
+            commands.Add((plot, gx + 2, gy, 0));
+        }
+
         // ---- build ----
         var build = Stopwatch.StartNew();
         uint seq = 0;
-        world.Step(new[] { new Command(world.Tick, World.ServerPlayer, ++seq, CommandType.PlayerJoin, 0) });
+        world.Step(new[] { new Command(world.Tick, World.ServerPlayer, ++seq, CommandType.PlayerJoin, 0, BenchCash) });
         for (int at = 0; at < commands.Count; at += BatchSize)
         {
             int n = Math.Min(BatchSize, commands.Count - at);
@@ -113,15 +134,17 @@ internal static class BenchRunner
         }
         result.BuildSeconds = build.Elapsed.TotalSeconds;
 
-        int expectedEntities = cfg.Loops * (LoopSize * 4 - 4) + cfg.Cells * 6;
+        int expectedEntities = cfg.Loops * (LoopSize * 4 - 4) + cfg.Cells * 6 + cfg.Plots * 3;
         result.Entities = world.Entities.AliveCount;
         result.Machines = cfg.Cells;
         if (result.Entities != expectedEntities)
             result.Failures.Add("only " + result.Entities + " of " + expectedEntities + " buildings were placed; some commands were rejected");
 
-        output.WriteLine($"bench: {cfg.Loops} belt rings of {LoopSize}x{LoopSize} and {cfg.Cells} processor chains, {result.Entities} buildings in a {world.Width}x{world.Height} world (built in {result.BuildSeconds:F1} s)");
+        output.WriteLine($"bench: {cfg.Loops} belt rings of {LoopSize}x{LoopSize}, {cfg.Cells} processor chains and {cfg.Plots} watered plots, {result.Entities} buildings in a {world.Width}x{world.Height} world (built in {result.BuildSeconds:F1} s)");
 
         // ---- warm up, then measure ----
+        result.Plants = world.PlantEverything();
+        output.WriteLine($"plants in the ground: {result.Plants}");
         output.WriteLine($"warming up for {cfg.Warmup} ticks so the belts fill...");
         for (int t = 0; t < cfg.Warmup; t++) world.Step(default);
         result.BeltItems = world.CountItems();
@@ -163,6 +186,7 @@ internal static class BenchRunner
         output.WriteLine("NOTE: this is a Debug build. Run with -c Release for numbers that mean anything.");
 #endif
 
+        if (cfg.Plots >= 125 && result.Plants < 2_000) result.Failures.Add("only " + result.Plants + " plants (the target is 2,000)");
         if (result.BeltItems < 20_000 && cfg.Loops >= 24) result.Failures.Add("only " + result.BeltItems + " belt items (the target is 20,000)");
         if (result.WorstMs > cfg.BudgetMs) result.Failures.Add("the worst tick took " + result.WorstMs.ToString("F3") + " ms, over the " + cfg.BudgetMs.ToString("F1") + " ms budget");
         if (cfg.Cells > 0 && result.Delivered == 0) result.Failures.Add("no machine delivered anything, so the machines were not running");
