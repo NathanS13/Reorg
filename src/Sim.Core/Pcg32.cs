@@ -51,5 +51,6 @@ public enum SystemId
     Machines = 2,
     Belts = 3,
     Sinks = 4,
-    Count = 5,
+    Farming = 5,
+    Count = 6,
 }

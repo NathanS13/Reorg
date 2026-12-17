@@ -40,3 +40,15 @@ Revisit each item marked "revisit" after the first playtest.
 - Recipes that raise or lower the grade, multi-input recipes and the packager come in step 7. They build on the same bit fields, but multi-input recipes will need per-input buffers, so expect the machine words to be reworked there.
 - No format version changed, because the entity words and the item slots keep their size. The rules changed, so the golden replay was re-recorded.
 - Benchmark after the change: worst tick 0.365 ms, average 0.058 ms (M0: 0.462 and 0.056) with 27,496 belt items and 1,000 machines.
+
+## Plots and plants (M1 step 4, implemented)
+
+- A plot is one building (`kind: "plot"`, 4x4, not rotatable) with one plant cell per tile, at most 16. Cells are not entities: their state (stage, hours grown, grade) sits in arrays indexed by plot entity and cell, saved and hashed with the entities, only for plots that exist. That keeps saves sparse and the plant count cheap.
+- **The crop belongs to the plot type** (`crop` object in `content.json`: seed cost, seed hours, grow hours, yield range, output item, grade). A different crop, or a breeding plot later, is a different plot type, so no separate crop table has to be passed around.
+- Stages: Empty, Seed, Growing, Ripe, plus Wilted, which is reserved for the water step. Plants grow once per game hour (every 500 ticks), not every tick. Starting values for cannabis: 6 hours as a seed, ripe at 36 hours (a game day and a half, about 5 real minutes), 2 to 4 flowers a cell, grade 3, seeds 200 cents a cell, plot 5,000 cents. All of these are guesses for step 12 to tune.
+- Hand actions, new commands: `PlantSeed` (the planter pays), `Harvest` (the crop goes onto the avatar's carry stack) and `Deposit` (carried items go into a machine, sink or belt). Any player can work any plot; ownership only matters for refunds. The avatar must be within 3.5 tiles of the tile's centre.
+- **Avatars now carry one stack** (one kind and grade of item, up to 40). Harvest needs room for the biggest possible yield and refuses if the hands hold a different item. Leaving the game drops the stack. This was not in the spec table; it is what makes "a player can earn the first money by hand" possible.
+- Yield uses its own random stream (`SystemId.Farming`), drawn once per successful harvest, so refused commands never move it.
+- Formats: world snapshot, replay and network protocol are now version 3 (new avatar carry fields, one more random stream, plant cells). The golden replay was re-recorded.
+- Demolishing a plot refunds the plot and loses its plants (seeds are not refunded).
+

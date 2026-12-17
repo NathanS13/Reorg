@@ -137,7 +137,15 @@ public static class ContentLoader
                     param = rid;
                 }
                 int cost = b.TryGetProperty("cost", out _) ? Int(b, "cost", 0, 100_000_000, "building '" + id + "'") : 0;
-                defs[i + 1] = new BuildingDef((ushort)(i + 1), (byte)w, (byte)h, rot, kinds[i + 1], param, cost);
+                CropDef crop = default;
+                if (kinds[i + 1] == BuildingKind.Plot)
+                {
+                    if (rot) throw new ContentException("building '" + id + "': a plot must set \"rotatable\": false");
+                    if (w * h > World.MaxCells) throw new ContentException("building '" + id + "': a plot holds at most " + World.MaxCells + " cells");
+                    crop = ReadCrop(b, id, itemNames);
+                }
+                else if (b.TryGetProperty("crop", out _)) throw new ContentException("building '" + id + "': only a plot can have a crop");
+                defs[i + 1] = new BuildingDef((ushort)(i + 1), (byte)w, (byte)h, rot, kinds[i + 1], param, cost, crop);
             }
 
             RecipeDef[] recipeArr = recipes.ToArray();
@@ -158,6 +166,9 @@ public static class ContentLoader
             BuildingDef d = defs[i];
             Text(s, buildingNames[i]);
             s.WriteU16(d.Id); s.WriteU8(d.Width); s.WriteU8(d.Height); s.WriteBool(d.Rotatable); s.WriteU8((byte)d.Kind); s.WriteI32(d.Param); s.WriteI32(d.Cost);
+            CropDef c = d.Crop;
+            s.WriteI32(c.SeedCost); s.WriteU16(c.SeedHours); s.WriteU16(c.GrowHours);
+            s.WriteU8(c.YieldMin); s.WriteU8(c.YieldMax); s.WriteU8(c.OutputItem); s.WriteU8(c.Quality);
         }
         s.WriteI32(recipes.Length);
         for (int i = 1; i < recipes.Length; i++)
@@ -208,6 +219,24 @@ public static class ContentLoader
         return n;
     }
 
+    private static CropDef ReadCrop(JsonElement building, string id, List<string> itemNames)
+    {
+        string where = "building '" + id + "' crop";
+        JsonElement c = Req(building, "crop");
+        if (c.ValueKind != JsonValueKind.Object) throw new ContentException(where + " must be an object");
+        string outName = Str(c, "output");
+        int output = itemNames.IndexOf(outName);
+        if (output <= 0) throw new ContentException(where + ": unknown output item '" + outName + "'");
+        int seedCost = Int(c, "seedCost", 0, 1_000_000, where);
+        int seedHours = Int(c, "seedHours", 0, 10_000, where);
+        int growHours = Int(c, "growHours", 1, 10_000, where);
+        if (seedHours >= growHours) throw new ContentException(where + ": seedHours must be less than growHours");
+        int yMin = Int(c, "yieldMin", 1, 20, where), yMax = Int(c, "yieldMax", 1, 20, where);
+        if (yMax < yMin) throw new ContentException(where + ": yieldMax must be at least yieldMin");
+        int quality = Int(c, "quality", Item.MinQuality, Item.MaxQuality, where);
+        return new CropDef(seedCost, seedHours, growHours, yMin, yMax, output, quality);
+    }
+
     private static int Small(JsonElement v, string where)
     {
         if (v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out int n) || n < 1 || n > 8) throw new ContentException(where + " must be an integer from 1 to 8");
@@ -234,6 +263,7 @@ public static class ContentLoader
             case "sink": return BuildingKind.Sink;
             case "splitter": return BuildingKind.Splitter;
             case "processor": return BuildingKind.Processor;
+            case "plot": return BuildingKind.Plot;
             default: throw new ContentException("building '" + building + "': unknown kind '" + text + "'");
         }
     }

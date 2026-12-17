@@ -14,6 +14,7 @@ Until it exists the golden tests pass without checking anything.
 | M0 | First recording, 3 bots plus a late joiner, 10800 ticks | 55AC5153E841586A |
 | M1 step 1 | Economy added: new sub-hash, snapshot and replay format version 2 | A7C14850E810EF2F |
 | M1 step 3 | Item quality: sinks now sum the grades they take and processors carry grade sums (rules changed, no format change) | C73E117E1C0AF9DD |
+| M1 step 4 | Plots and plants: avatar carry stack, farming RNG stream, plant cells in the snapshot. World snapshot, replay and protocol format version 3 | F35CF39738FDF40A |
 
 A version bump makes the old file unreadable on purpose ("unsupported replay version"), so the golden tests fail until it is recorded again.
 After recording, CI replays it on Linux and Windows, which is the cross-platform check.

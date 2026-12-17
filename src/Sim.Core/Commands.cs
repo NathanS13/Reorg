@@ -11,6 +11,9 @@ public enum CommandType : byte
     RotateBuilding = 3,   // P0 = entity index, P1 = entity generation, P2 = rotation
     ConfigureMachine = 4, // P0 = entity index, P1 = entity generation, P2 = recipe id
     MoveAvatar = 5,       // P0 = direction x, P1 = direction y (clamped to -1..1)
+    PlantSeed = 6,        // P0 = x, P1 = y of one plot cell. The planter pays the seed cost. Needs the avatar within reach.
+    Harvest = 7,          // P0 = x, P1 = y of a ripe plot cell. The crop goes onto the avatar's carry stack.
+    Deposit = 8,          // P0 = x, P1 = y of a building. Moves the avatar's carried items into it as far as it takes them.
 
     // Server-issued only (Player must be World.ServerPlayer). They keep joins and leaves inside the ordered stream.
     PlayerJoin = 250,     // P0 = slot, P1 = starting cash in cents (granted once per wallet)
@@ -43,6 +46,12 @@ public readonly struct Command
         => new(tick, player, seq, CommandType.RotateBuilding, id.Index, id.Generation, rot);
     public static Command Move(uint tick, byte player, uint seq, int dx, int dy)
         => new(tick, player, seq, CommandType.MoveAvatar, dx, dy);
+    public static Command Plant(uint tick, byte player, uint seq, int x, int y)
+        => new(tick, player, seq, CommandType.PlantSeed, x, y);
+    public static Command HarvestCell(uint tick, byte player, uint seq, int x, int y)
+        => new(tick, player, seq, CommandType.Harvest, x, y);
+    public static Command DepositCarried(uint tick, byte player, uint seq, int x, int y)
+        => new(tick, player, seq, CommandType.Deposit, x, y);
 
     public void WriteTo(CanonSink s)
     {

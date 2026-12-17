@@ -27,6 +27,7 @@ public sealed partial class World
         Avatars.WriteState(s);
         WriteEconomy(s);
         Entities.WriteState(s);
+        WriteFarm(s);
 
         // Belt slots are mostly empty, so write only the occupied ones.
         int used = 0;
@@ -72,6 +73,7 @@ public sealed partial class World
         w.ReadEconomy(r);
         w.Entities.ReadState(r);
         w.RebuildOccupancy();
+        w.ReadFarm(r);
 
         int total = r.ReadI32();
         if (total != w._slots.Length) throw new InvalidDataException("belt slot count does not match the world size");

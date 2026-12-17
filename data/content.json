@@ -1,14 +1,17 @@
 {
   "items": [
     { "id": "raw_material" },
-    { "id": "product" }
+    { "id": "product" },
+    { "id": "fresh_flower" }
   ],
   "buildings": [
     { "id": "belt",      "size": [1, 1], "rotatable": true, "kind": "belt" },
     { "id": "source",    "size": [1, 1], "rotatable": true, "kind": "source", "param": 16 },
     { "id": "sink",      "size": [1, 1], "rotatable": true, "kind": "sink" },
     { "id": "splitter",  "size": [1, 2], "rotatable": true, "kind": "splitter" },
-    { "id": "processor", "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "process_basic" }
+    { "id": "processor", "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "process_basic" },
+    { "id": "cannabis_plot", "size": [4, 4], "rotatable": false, "kind": "plot", "cost": 5000,
+      "crop": { "seedCost": 200, "seedHours": 6, "growHours": 36, "yieldMin": 2, "yieldMax": 4, "output": "fresh_flower", "quality": 3 } }
   ],
   "recipes": [
     { "id": "process_basic", "machine": "processor",

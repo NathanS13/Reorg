@@ -11,7 +11,7 @@ public sealed partial class World
     public const int ChunkSize = 32;
     public const int ChunkTiles = ChunkSize * ChunkSize;
     public const byte ServerPlayer = 255;
-    public const int FormatVersion = 2;
+    public const int FormatVersion = 3;
 
     /// <summary>Avatar speed: 4.5 tiles per second at 60 ticks per second = 0.075 tiles per tick (4915 / 65536).</summary>
     public static readonly Fx AvatarSpeed = Fx.FromRaw(4915);
@@ -112,6 +112,7 @@ public sealed partial class World
         RunSources();
         RunMachines();
         RunBelts();   // sinks consume inside the belt hand-off, so there is no separate sink pass
+        RunFarm();    // plants grow on the hour
         Tick++;
     }
 
@@ -143,11 +144,13 @@ public sealed partial class World
                 Avatars.X[slot] = Fx.FromInt(Width / 2);
                 Avatars.Y[slot] = Fx.FromInt(Height / 2);
                 Avatars.Dx[slot] = 0; Avatars.Dy[slot] = 0;
+                Avatars.CarryItem[slot] = 0; Avatars.CarryCount[slot] = 0;
             }
             else
             {
                 if (!Avatars.Active[slot]) return false;
                 Avatars.Active[slot] = false; Avatars.Dx[slot] = 0; Avatars.Dy[slot] = 0;
+                Avatars.CarryItem[slot] = 0; Avatars.CarryCount[slot] = 0; // whatever was in their hands is gone with them
             }
             return true;
         }
@@ -164,6 +167,9 @@ public sealed partial class World
                 Avatars.Dy[c.Player] = (sbyte)Clamp1(c.P1);
                 return true;
             case CommandType.ConfigureMachine: return DoConfigure(c);
+            case CommandType.PlantSeed: return DoPlant(c);
+            case CommandType.Harvest: return DoHarvest(c);
+            case CommandType.Deposit: return DoDeposit(c);
             default: return false;
         }
     }
@@ -190,6 +196,7 @@ public sealed partial class World
         var id = Entities.Create(def.Id, c.P1, c.P2, (byte)rot, c.Player);
         SetFootprint(c.P1, c.P2, w, h, id.Index + 1);
         if (def.Kind == BuildingKind.Processor) Entities.SetB(id.Index, def.Param & 0xFFFF); // default recipe
+        if (def.Kind == BuildingKind.Plot) ResetPlot(id.Index);
         return true;
     }
 
@@ -200,6 +207,7 @@ public sealed partial class World
         TryGetDef(Entities.TypeOf(id.Index), out var def);
         Footprint(def, Entities.RotOf(id.Index), out int w, out int h);
         RefundOwner(Entities.OwnerOf(id.Index), def.Cost);
+        if (def.Kind == BuildingKind.Plot) ResetPlot(id.Index); // the plants go with the plot
         ClearSlots(Entities.XOf(id.Index), Entities.YOf(id.Index), w, h, -1, -1, 0, 0);
         SetFootprint(Entities.XOf(id.Index), Entities.YOf(id.Index), w, h, 0);
         Entities.Destroy(id);
@@ -252,7 +260,7 @@ public sealed partial class World
     public WorldHash ComputeHash()
     {
         _hash.Reset(); WriteTiles(_hash); ulong tiles = _hash.Hash;
-        _hash.Reset(); Entities.WriteState(_hash); ulong entities = _hash.Hash;
+        _hash.Reset(); Entities.WriteState(_hash); WriteFarm(_hash); ulong entities = _hash.Hash;
         _hash.Reset(); Avatars.WriteState(_hash); ulong avatars = _hash.Hash;
         _hash.Reset(); WriteBelts(_hash); ulong belts = _hash.Hash;
         _hash.Reset(); WriteEconomy(_hash); ulong economy = _hash.Hash;

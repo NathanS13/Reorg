@@ -9,6 +9,29 @@ public enum BuildingKind : byte
     Sink = 3,      // one tile, accepts items from any belt that points at it and counts them
     Splitter = 4,  // two tiles side by side across the flow, rotation = flow direction
     Processor = 5, // 2x2 machine, rotation = output side, Param = default recipe id (see Machines.cs)
+    Plot = 6,      // farm plot, not rotatable, up to 16 plant cells (one per tile), the crop is in BuildingDef.Crop (see Farming.cs)
+}
+
+/// <summary>
+/// What a plot grows. Part of the plot's building definition, so a different crop is a different plot type.
+/// Times are in game hours (see <see cref="GameClock"/>). A plant is a seed for <see cref="SeedHours"/>, then growing,
+/// and ripe once <see cref="GrowHours"/> have passed since planting.
+/// </summary>
+public readonly struct CropDef
+{
+    public readonly int SeedCost;      // cents, charged to the planter for each cell planted
+    public readonly ushort SeedHours;
+    public readonly ushort GrowHours;  // 0 means "this plot grows nothing"
+    public readonly byte YieldMin;     // items per harvested cell, drawn evenly from YieldMin to YieldMax
+    public readonly byte YieldMax;
+    public readonly byte OutputItem;   // item type of the harvest
+    public readonly byte Quality;      // grade of the harvest, 1 to 5
+
+    public CropDef(int seedCost, int seedHours, int growHours, int yieldMin, int yieldMax, int outputItem, int quality)
+    {
+        SeedCost = seedCost; SeedHours = (ushort)seedHours; GrowHours = (ushort)growHours;
+        YieldMin = (byte)yieldMin; YieldMax = (byte)yieldMax; OutputItem = (byte)outputItem; Quality = (byte)quality;
+    }
 }
 
 /// <summary>
@@ -51,9 +74,10 @@ public readonly struct BuildingDef
     public readonly BuildingKind Kind;
     public readonly int Param;
     public readonly int Cost;        // build cost in cents, 0 = free (M1 spec step 1)
+    public readonly CropDef Crop;    // only meaningful for plots
 
-    public BuildingDef(ushort id, byte width, byte height, bool rotatable, BuildingKind kind = BuildingKind.Inert, int param = 0, int cost = 0)
+    public BuildingDef(ushort id, byte width, byte height, bool rotatable, BuildingKind kind = BuildingKind.Inert, int param = 0, int cost = 0, CropDef crop = default)
     {
-        Id = id; Width = width; Height = height; Rotatable = rotatable; Kind = kind; Param = param; Cost = cost;
+        Id = id; Width = width; Height = height; Rotatable = rotatable; Kind = kind; Param = param; Cost = cost; Crop = crop;
     }
 }

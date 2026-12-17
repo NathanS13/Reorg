@@ -141,7 +141,7 @@ Decisions are in `docs/M1-DECISIONS.md`.
 - [x] 1. Economy core: integer money, per-player wallets, costs and refunds, Economy sub-hash, format version bump
 - [x] 2. Game-day clock (12,000 ticks)
 - [x] 3. Items with quality (the belt item variant byte)
-- [ ] 4. Plots and plants
+- [x] 4. Plots and plants
 - [ ] 5. Water: wells and sprinklers
 - [ ] 6. Harvester and planter machines
 - [ ] 7. Quality recipes, packager, gummy line

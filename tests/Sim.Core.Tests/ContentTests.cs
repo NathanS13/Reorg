@@ -106,4 +106,59 @@ public class ContentTests
         for (int t = 0; t < 3000; t++) w.Step(default);
         Assert.True(w.Entities.GetA(w.EntityAt(10, 5)) > 5);
     }
+
+    private static string WithPlot(string plotFields, string crop = "\"crop\": { \"seedCost\": 200, \"seedHours\": 6, \"growHours\": 36, \"yieldMin\": 2, \"yieldMax\": 4, \"output\": \"flower\", \"quality\": 3 }")
+        => @"{
+      ""items"": [ { ""id"": ""raw_material"" }, { ""id"": ""product"" }, { ""id"": ""flower"" } ],
+      ""buildings"": [
+        { ""id"": ""processor"", ""size"": [2, 2], ""kind"": ""processor"", ""recipe"": ""make"" },
+        { ""id"": ""field"", " + plotFields + ", " + crop + @" }
+      ],
+      ""recipes"": [
+        { ""id"": ""make"", ""machine"": ""processor"",
+          ""inputs"": [ { ""item"": ""raw_material"", ""count"": 2 } ],
+          ""outputs"": [ { ""item"": ""product"", ""count"": 1 } ], ""ticks"": 120 }
+      ]
+    }";
+
+    private const string GoodPlot = "\"size\": [4, 4], \"rotatable\": false, \"kind\": \"plot\", \"cost\": 5000";
+
+    [Fact]
+    public void TheShippedPlotAndItsCropLoad()
+    {
+        var c = ContentLoader.LoadFile(ShippedPath);
+        var plot = c.Buildings[c.BuildingId("cannabis_plot")];
+        Assert.Equal(BuildingKind.Plot, plot.Kind);
+        Assert.False(plot.Rotatable);
+        Assert.Equal(4, plot.Width); Assert.Equal(4, plot.Height);
+        Assert.Equal(5000, plot.Cost);
+        Assert.Equal(200, plot.Crop.SeedCost);
+        Assert.Equal(6, plot.Crop.SeedHours); Assert.Equal(36, plot.Crop.GrowHours);
+        Assert.Equal(2, plot.Crop.YieldMin); Assert.Equal(4, plot.Crop.YieldMax);
+        Assert.Equal(3, plot.Crop.Quality);
+        Assert.Equal("fresh_flower", c.ItemNames[plot.Crop.OutputItem]);
+    }
+
+    [Fact]
+    public void ACropIsPartOfTheContentHash()
+    {
+        string a = WithPlot(GoodPlot);
+        string b = a.Replace("\"growHours\": 36", "\"growHours\": 37");
+        Assert.NotEqual(ContentLoader.Parse(a).Hash, ContentLoader.Parse(b).Hash);
+    }
+
+    [Fact]
+    public void BadPlotsAndCropsAreRefusedWithAClearMessage()
+    {
+        string Msg(string json) => Assert.Throws<ContentException>(() => ContentLoader.Parse(json)).Message;
+
+        Assert.Contains("rotatable", Msg(WithPlot("\"size\": [4, 4], \"kind\": \"plot\"")));
+        Assert.Contains("at most 16 cells", Msg(WithPlot("\"size\": [5, 4], \"rotatable\": false, \"kind\": \"plot\"")));
+        Assert.Contains("unknown output item 'weed'", Msg(WithPlot(GoodPlot).Replace("\"flower\"", "\"weed\"").Replace("{ \"id\": \"weed\" }", "{ \"id\": \"flower\" }")));
+        Assert.Contains("seedHours must be less than growHours", Msg(WithPlot(GoodPlot).Replace("\"seedHours\": 6", "\"seedHours\": 36")));
+        Assert.Contains("yieldMax must be at least yieldMin", Msg(WithPlot(GoodPlot).Replace("\"yieldMax\": 4", "\"yieldMax\": 1")));
+        Assert.Contains("quality", Msg(WithPlot(GoodPlot).Replace("\"quality\": 3", "\"quality\": 6")));
+        Assert.Contains("missing field 'crop'", Msg(WithPlot(GoodPlot, crop: "\"note\": 1")));
+        Assert.Contains("only a plot can have a crop", Msg(WithPlot("\"size\": [1, 1], \"kind\": \"belt\"")));
+    }
 }
