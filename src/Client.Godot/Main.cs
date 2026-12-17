@@ -131,6 +131,13 @@ public partial class Main : Node2D
         offline.Pressed += () => StartLocal(Mode.Offline, 0);
         box.AddChild(offline);
 
+        var mech = new Button { Text = "Test scene: every mechanic built (offline)" };
+        mech.Pressed += () => StartScene(Scene.Mechanics);
+        box.AddChild(mech);
+        var grown = new Button { Text = "Test scene: same, crops nearly ripe (offline)" };
+        grown.Pressed += () => StartScene(Scene.Grown);
+        box.AddChild(grown);
+
         var hostRow = new HBoxContainer();
         box.AddChild(hostRow);
         var host = new Button { Text = "Host a game on port" };
@@ -166,6 +173,8 @@ public partial class Main : Node2D
         {
             string a = args[i];
             if (a == "--offline") { StartLocal(Mode.Offline, 0); return; }
+            if (a == "--scene-mechanics") { StartScene(Scene.Mechanics); return; }
+            if (a == "--scene-grown") { StartScene(Scene.Grown); return; }
             if (a == "--host") { StartLocal(Mode.Host, i + 1 < args.Length ? ParsePort(args[i + 1]) : 7777); return; }
             if (a == "--join" && i + 1 < args.Length) { _joinAddress.Text = args[i + 1]; StartJoin(args[i + 1]); return; }
         }
@@ -197,7 +206,7 @@ public partial class Main : Node2D
         {
             ChunksX = 2, ChunksY = 2, Seed = 2024,
             Defs = _content.Buildings, Recipes = _content.Recipes, ContentHash = _content.Hash,
-            InputDelay = inputDelay, StartingCash = _content.StartingCash,
+            InputDelay = inputDelay, StartingCash = _sceneCashNext ? SceneCash : _content.StartingCash,
             ReplayStream = new FileStream(replayPath, FileMode.Create, System.IO.FileAccess.Write, FileShare.Read),
             Log = text => GD.Print("server: " + text),
             DiagnosticSink = (name, body) =>
@@ -279,6 +288,8 @@ public partial class Main : Node2D
         ShowEconomyUi(false);
         _demo.Clear();
         _demoSent = false;
+        _scene = Scene.None;
+        _ffTarget = 0;
         _sentDx = _sentDy = 0;
         _desyncReportPath = null;
         _lastStallCount = 0;
@@ -333,7 +344,8 @@ public partial class Main : Node2D
         if (_server != null)
         {
             _server.Poll();
-            if (running)
+            bool fastForwarding = running && FastForward();
+            if (running && !fastForwarding)
             {
                 int due = _serverStep.Advance(delta, 10);
                 for (int i = 0; i < due; i++) _server.Tick();
@@ -342,7 +354,7 @@ public partial class Main : Node2D
             if (_flushTimer >= 1) { _flushTimer = 0; _server.FlushReplay(); }
         }
 
-        if (running) _pacer.Advance(_client, delta);
+        if (running && !(_server != null && _ffTarget != 0)) _pacer.Advance(_client, delta);
         else _client.Poll();
 
         if (_client.Phase == ClientPhase.Rejected) { ReturnToMenu("The server turned this client away: " + _client.RejectReason); return; }
@@ -355,6 +367,7 @@ public partial class Main : Node2D
                 _demoSent = true;
                 foreach (var c in _demo) _client.Submit(c.Type, c.P0, c.P1, c.P2, c.P3);
             }
+            RunScene();
             SendAvatarDirection();
         }
 
