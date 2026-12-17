@@ -17,16 +17,17 @@ namespace Reorg.Client;
 ///   Join    - connect to a server (the headless Server, or another player's Host).
 /// Mouse and keyboard become commands sent to the server; the world on screen only ever changes by ticks the server ordered.
 ///
-/// Controls: 1 belt, 2 source, 3 sink, 4 splitter, 5 processor, 6 eraser. R rotates the ghost. T rotates the building under the cursor.
-/// Left click or drag places. Right click removes. Middle drag or WASD pans. Mouse wheel zooms. Arrow keys move your avatar.
-/// Space pauses (offline only). Esc returns to the menu.
-/// Command line (after --): --offline, --host [port], --join host:port skip the menu.
+/// Controls: the build menu along the bottom (keys 1 to 0 pick the first ten buildings, X the eraser). R rotates the ghost. T rotates the
+/// building under the cursor. C changes the recipe of the machine under the cursor. Left click or drag places. Right click removes.
+/// F plants, G harvests and H sells what you carry (all three act on the tile under the cursor and need your avatar within 3 tiles).
+/// O shows what the sprinklers water, M shows or hides the market panel. Middle drag or WASD pans. Mouse wheel zooms. Arrow keys move
+/// your avatar. Space pauses (offline only). Esc returns to the menu.
+/// Command line (after --): --offline, --host [port], --join host:port skip the menu; --demo adds the M0 demo factory to an offline game.
 /// </summary>
 public partial class Main : Node2D
 {
     private const int Tile = 32;
 
-    private enum BuildTool { Belt, Source, Sink, Splitter, Processor, Erase }
     private enum Mode { Menu, Offline, Host, Join }
 
     // game data, loaded once from the copy embedded in this assembly
@@ -49,7 +50,7 @@ public partial class Main : Node2D
     private ulong _stallShownUntil;
 
     // what the player is doing
-    private BuildTool _tool = BuildTool.Belt;
+    private bool _wantDemo;
     private int _rot;
     private int _lastDragX = int.MinValue, _lastDragY = int.MinValue;
 
@@ -82,6 +83,8 @@ public partial class Main : Node2D
             _content = LoadContent();
             _belt = _content.BuildingId("belt"); _source = _content.BuildingId("source"); _sink = _content.BuildingId("sink");
             _splitter = _content.BuildingId("splitter"); _processor = _content.BuildingId("processor");
+            BuildPalette();
+            BuildEconomyUi(layer);
         }
         catch (ContentException e)
         {
@@ -122,7 +125,7 @@ public partial class Main : Node2D
         box.AddThemeConstantOverride("separation", 8);
         margin.AddChild(box);
 
-        box.AddChild(new Label { Text = "Reorg  -  M0", HorizontalAlignment = HorizontalAlignment.Center });
+        box.AddChild(new Label { Text = "Reorg  -  M1", HorizontalAlignment = HorizontalAlignment.Center });
 
         var offline = new Button { Text = "Play offline (you are the only player)" };
         offline.Pressed += () => StartLocal(Mode.Offline, 0);
@@ -158,6 +161,7 @@ public partial class Main : Node2D
     private void ApplyCommandLine()
     {
         string[] args = OS.GetCmdlineUserArgs();
+        foreach (string arg in args) if (arg == "--demo") _wantDemo = true;
         for (int i = 0; i < args.Length; i++)
         {
             string a = args[i];
@@ -221,7 +225,7 @@ public partial class Main : Node2D
             _server.AddListener(local);
             _client = new LockstepClient(local.Connect(), _content.Buildings, _content.Recipes, _content.Hash, "host");
             _mode = mode;
-            if (mode == Mode.Offline) BuildDemoFactory();
+            if (mode == Mode.Offline && _wantDemo) BuildDemoFactory();
             BeginPlaying();
         }
         catch (Exception e)
@@ -259,6 +263,7 @@ public partial class Main : Node2D
     {
         _menu.Visible = false;
         _menuMessage.Text = "";
+        ShowEconomyUi(true);
         _paused = false;
         _cam.Position = new Vector2(12 * Tile, 9 * Tile);
         _cam.Zoom = Vector2.One;
@@ -271,6 +276,7 @@ public partial class Main : Node2D
         _server?.Dispose(); // also closes the replay
         _server = null;
         _mode = Mode.Menu;
+        ShowEconomyUi(false);
         _demo.Clear();
         _demoSent = false;
         _sentDx = _sentDy = 0;
@@ -319,6 +325,7 @@ public partial class Main : Node2D
             QueueRedraw();
             return;
         }
+        // (the economy panels are updated at the end of UpdateHud)
 
         Pan(delta);
         bool running = !(_paused && _mode == Mode.Offline);
@@ -398,6 +405,8 @@ public partial class Main : Node2D
             return;
         }
 
+        EconomyHudLine(sb, world);
+
         // M0 spec section 8: tick, server tick, buffered ticks, stall count, last hash and its result.
         if (_client.StallCount != _lastStallCount) { _lastStallCount = _client.StallCount; _stallShownUntil = Time.GetTicksMsec() + 600; }
         bool stalling = Time.GetTicksMsec() < _stallShownUntil;
@@ -427,9 +436,11 @@ public partial class Main : Node2D
             }
         }
         sb.Append($"emitted {world.TotalEmitted}   on belts {world.CountItems()}   delivered {delivered}   dropped cmds {world.DroppedCommands}   machines: working {working} starved {starved} blocked {blocked}\n");
-        sb.Append($"tool: {_tool}  rot: {_rot}{(_paused ? "   (paused)" : "")}     [1 belt  2 source  3 sink  4 splitter  5 processor  6 erase]  [R rotate ghost  T rotate under cursor  arrows move avatar  Esc menu]\n");
+        sb.Append($"tool: {(CurrentTool != null ? CurrentTool.Name : "-")}  rot: {_rot}{(_paused ? "   (paused)" : "")}\n");
+        sb.Append("[1-0 pick a building  X erase  R rotate ghost  T rotate under cursor  C change recipe  F plant  G harvest  H sell what you carry  O water  M market  arrows move avatar  Esc menu]\n");
         sb.Append("[left click/drag place  right click remove  middle drag or WASD pan  wheel zoom" + (_mode == Mode.Offline ? "  space pause" : "") + "]");
         _hud.Text = sb.ToString();
+        UpdateEconomyUi(world);
     }
 
     // ---- input -> commands --------------------------------------------------------------------------------
@@ -449,14 +460,9 @@ public partial class Main : Node2D
 
         if (@event is InputEventKey key && key.Pressed && !key.Echo)
         {
+            if (EconomyKey(key.Keycode)) return;
             switch (key.Keycode)
             {
-                case Key.Key1: _tool = BuildTool.Belt; break;
-                case Key.Key2: _tool = BuildTool.Source; break;
-                case Key.Key3: _tool = BuildTool.Sink; break;
-                case Key.Key4: _tool = BuildTool.Splitter; break;
-                case Key.Key5: _tool = BuildTool.Processor; break;
-                case Key.Key6: _tool = BuildTool.Erase; break;
                 case Key.R: _rot = (_rot + 1) & 3; break;
                 case Key.Space: if (_mode == Mode.Offline) _paused = !_paused; break;
                 case Key.Escape: ReturnToMenu(""); break;
@@ -503,15 +509,9 @@ public partial class Main : Node2D
         var (tx, ty) = MouseTile();
         if (tx == _lastDragX && ty == _lastDragY) return;
         _lastDragX = tx; _lastDragY = ty;
-        if (_tool == BuildTool.Erase) { RemoveAtMouse(); return; }
-        _client.Submit(CommandType.PlaceBuilding, ToolType(), tx, ty, _rot);
+        if (Erasing) { RemoveAtMouse(); return; }
+        _client.Submit(CommandType.PlaceBuilding, ToolType(), tx, ty, PlaceRot());
     }
-
-    private ushort ToolType() => _tool switch
-    {
-        BuildTool.Belt => _belt, BuildTool.Source => _source, BuildTool.Sink => _sink,
-        BuildTool.Processor => _processor, _ => _splitter,
-    };
 
     private void RemoveAtMouse()
     {
@@ -557,6 +557,8 @@ public partial class Main : Node2D
         for (int cy = 0; cy <= world.ChunksY; cy++)
             DrawLine(new Vector2(0, cy * World.ChunkSize * Tile), new Vector2(world.Width * Tile, cy * World.ChunkSize * Tile), new Color(0.4f, 0.45f, 0.5f), 2);
 
+        if (_showWater) DrawWaterOverlay(world, x0, y0, x1, y1);
+
         // buildings
         float t = (world.TicksSinceBeltStep + (float)_pacer.Fraction) / World.BeltStepTicks;
         if (t > 1f) t = 1f;
@@ -590,6 +592,9 @@ public partial class Main : Node2D
                 case BuildingKind.Processor:
                     DrawProcessor(world, e, def, x, y, rot);
                     break;
+                default:
+                    DrawEconomyBuilding(world, e, def, x, y, rot);
+                    break;
             }
         }
 
@@ -613,18 +618,7 @@ public partial class Main : Node2D
             DrawArc(pos, 9, 0, Mathf.Tau, 20, p == _client.Slot ? Colors.White : Colors.Black, 2);
         }
 
-        // ghost
-        var (mx, my) = MouseTile();
-        if (_tool != BuildTool.Erase && world.InBounds(mx, my))
-        {
-            ushort type = ToolType();
-            world.TryGetDef(type, out var gdef);
-            World.Footprint(gdef, _rot, out int gw, out int gh);
-            bool ok = world.CanPlace(type, mx, my, _rot);
-            Color gc = ok ? new Color(0.4f, 0.8f, 1f, 0.45f) : new Color(1f, 0.3f, 0.3f, 0.45f);
-            DrawRect(new Rect2(mx * Tile, my * Tile, gw * Tile, gh * Tile), gc);
-            DrawArrow(new Vector2(mx * Tile + gw * Tile / 2f, my * Tile + gh * Tile / 2f), _rot, Colors.White);
-        }
+        DrawGhost(world);
     }
 
     private void DrawProcessor(World world, int e, BuildingDef def, int x, int y, int rot)
@@ -643,7 +637,8 @@ public partial class Main : Node2D
         world.TryGetRecipe(world.MachineRecipe(e), out var rec);
         float frac = rec.Ticks > 0 ? (float)world.MachineProgress(e) / rec.Ticks : 0f;
         DrawRect(new Rect2(x * Tile + 6, (y + h) * Tile - 12, (w * Tile - 12) * frac, 5), new Color(0.9f, 0.95f, 0.7f));
-        DrawString(ThemeDB.FallbackFont, new Vector2(x * Tile + 6, y * Tile + 18), $"{world.MachineInput(e)} > {world.MachineOutput(e)}",
+        DrawString(ThemeDB.FallbackFont, new Vector2(x * Tile + 6, y * Tile + 15), Pretty(_content.BuildingNames[def.Id]), HorizontalAlignment.Left, w * Tile - 8, 10, new Color(0.9f, 0.95f, 0.9f));
+        DrawString(ThemeDB.FallbackFont, new Vector2(x * Tile + 6, y * Tile + 31), $"{world.MachineInput(e)} > {world.MachineOutput(e)}",
             HorizontalAlignment.Left, w * Tile - 8, 12, Colors.White);
 
         // output marker on the seam where product leaves (first tile along the facing edge)
@@ -683,8 +678,7 @@ public partial class Main : Node2D
                 float s = slot;
                 if (world.ItemMoved(x, y, lane, slot)) s -= 1f - t;      // slide in from the previous slot
                 Vector2 pos = center + d * (((s + 0.5f) / World.SlotsPerLane - 0.5f) * Tile) + p * ((lane == 0 ? -0.22f : 0.22f) * Tile);
-                DrawRect(new Rect2(pos - new Vector2(4, 4), new Vector2(8, 8)),
-                    Item.TypeOf(item) == Item.Product ? new Color(1f, 0.92f, 0.45f) : Variant[Item.VariantOf(item) & 3]);
+                DrawRect(new Rect2(pos - new Vector2(4, 4), new Vector2(8, 8)), ItemColor(item));
             }
     }
 }
