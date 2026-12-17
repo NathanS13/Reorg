@@ -29,3 +29,14 @@ Revisit each item marked "revisit" after the first playtest.
 - Changing `GameClock.TicksPerDay` changes when daily events happen, so it needs the golden replay re-recorded like any rule change.
 - The `replay` tool prints the game time at the last tick it ran.
 
+
+
+## Item quality (M1 step 3, implemented)
+
+- The existing item int is `type | quality << 8`. The second byte was M0's "variant", so no belt, splitter or snapshot code changed. `Item.QualityOf` and `Item.VariantOf` read the same byte. Quality 0 is "ungraded" (everything M0 made), 1 to 5 are the tiers, and anything above 5 counts as 5 (`Item.GradeOf`).
+- Belts and splitters move the whole int, so grades travel for free. M0's test sources still emit a random 0 to 3, which keeps their old tests meaningful.
+- A processor keeps counts, not individual items, so its buffers are blends. It stores the sum of the grades in its input buffer, in its output buffer and in the batch being worked on (the unused high bits of its B word). A batch takes its proportional share of the input sum, and its grade is that share's average, rounded half up. Each item that leaves carries the average of the output buffer, rounded half up. Integers only.
+- A sink counts items (A) and sums their grades (B). The dealer in step 8 will price by grade instead.
+- Recipes that raise or lower the grade, multi-input recipes and the packager come in step 7. They build on the same bit fields, but multi-input recipes will need per-input buffers, so expect the machine words to be reworked there.
+- No format version changed, because the entity words and the item slots keep their size. The rules changed, so the golden replay was re-recorded.
+- Benchmark after the change: worst tick 0.365 ms, average 0.058 ms (M0: 0.462 and 0.056) with 27,496 belt items and 1,000 machines.

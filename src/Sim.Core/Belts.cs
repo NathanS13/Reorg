@@ -207,7 +207,11 @@ public sealed partial class World
             }
             case BuildingKind.Sink:
             {
-                if (commit) Entities.SetA(e, Entities.GetA(e) + 1);
+                if (commit)
+                {
+                    Entities.SetA(e, Entities.GetA(e) + 1);                              // items taken
+                    Entities.SetB(e, Entities.GetB(e) + Item.GradeOf(item));             // sum of their grades
+                }
                 return true;
             }
             case BuildingKind.Processor:
@@ -217,13 +221,23 @@ public sealed partial class World
                 int a = Entities.GetA(e);
                 int inn = a & 0xFF;
                 if (inn >= MachineBuffer) return false;
-                if (commit) Entities.SetA(e, (a & ~0xFF) | (inn + 1));
+                if (commit)
+                {
+                    Entities.SetA(e, (a & ~0xFF) | (inn + 1));
+                    Entities.SetB(e, Entities.GetB(e) + (Item.GradeOf(item) << InQualityShift)); // the buffer's grade sum rides in B
+                }
                 return true;
             }
             default:
                 return false;
         }
     }
+
+    /// <summary>
+    /// Put one item onto the building at (x, y) as if it arrived travelling in direction dir. False when it is not taken.
+    /// For tests and tools; the game itself only creates items in sources and machines.
+    /// </summary>
+    internal bool PutItem(int x, int y, int dir, int lane, int item) => Deliver(x, y, dir, lane, item, Tick + 1, true);
 
     private bool Enter(int x, int y, int lane, int item, uint stamp, bool commit)
     {
