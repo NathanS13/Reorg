@@ -11,7 +11,7 @@ public sealed partial class World
     public const int ChunkSize = 32;
     public const int ChunkTiles = ChunkSize * ChunkSize;
     public const byte ServerPlayer = 255;
-    public const int FormatVersion = 5;
+    public const int FormatVersion = 6;
 
     /// <summary>Avatar speed: 4.5 tiles per second at 60 ticks per second = 0.075 tiles per tick (4915 / 65536).</summary>
     public static readonly Fx AvatarSpeed = Fx.FromRaw(4915);
@@ -38,6 +38,7 @@ public sealed partial class World
         ChunksX = chunksX; ChunksY = chunksY; Width = chunksX * ChunkSize; Height = chunksY * ChunkSize;
         Seed = seed;
         _defs = defs;
+        InitMarkets();
         _recipes = recipes ?? Array.Empty<RecipeDef>();
         _occ = new int[chunksX * chunksY * ChunkTiles];
         for (int i = 0; i < _rng.Length; i++) _rng[i] = Pcg32.ForSystem(seed, i);
@@ -115,6 +116,7 @@ public sealed partial class World
         RunFarmMachines(); // harvesters and planters work the plots, harvesters put flowers on belts
         RunBelts();   // sinks consume inside the belt hand-off, so there is no separate sink pass
         RunFarm();    // plants grow on the hour
+        RunMarket();  // demand recovers on the hour
         Tick++;
     }
 

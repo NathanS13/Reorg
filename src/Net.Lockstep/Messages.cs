@@ -9,7 +9,7 @@ namespace Reorg.Net;
 public static class Protocol
 {
     /// <summary>Bump when a message layout changes. Hello carries it and the server rejects a mismatch.</summary>
-    public const int Version = 5;
+    public const int Version = 6;
     public const int MaxNameBytes = 32;
     public const int MaxCommandsPerBatch = 1024;
     public const int SnapshotChunkBytes = 32 * 1024;

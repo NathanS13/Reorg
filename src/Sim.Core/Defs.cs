@@ -14,6 +14,7 @@ public enum BuildingKind : byte
     Sprinkler = 8, // Param = spray radius in tiles: plant cells within this distance are watered, if a well feeds the sprinkler
     Harvester = 9, // 1x1, rotation = output direction, Param = reach radius in tiles, Interval = ticks per cell (see FarmMachines.cs)
     Planter = 10,  // 1x1, not rotatable, Param = reach radius in tiles, Interval = ticks per cell (see FarmMachines.cs)
+    Dealer = 12,   // not rotatable, Market = what it buys and the demand curve (see Market.cs). Takes that item from any belt, hand or machine and pays its owner.
     Supplier = 11, // 1x1, rotation = output direction, Param = the item it sells (type | grade << 8), Interval = ticks per item, Price = cents per item, paid by its owner (see Supply.cs)
 }
 
@@ -72,6 +73,31 @@ public static class Item
     public static int Make(int type, int quality) => (type & 0xFF) | ((quality & 0xFF) << 8);
 }
 
+/// <summary>
+/// What a dealer buys and how the price behaves (M1 spec step 8). The price of one item is
+/// <c>BasePrice[grade] * demand / 10000</c> in cents, where demand (basis points, 10000 = 100%) belongs to the item's market and is shared by every
+/// dealer that buys it. Each sale lowers demand by <see cref="DropBp"/> of its current value (rounded up, never below <see cref="FloorBp"/>),
+/// and demand recovers by <see cref="RecoverBp"/> basis points over each game day. Whole numbers only.
+/// A class, not a struct, so that copying a <see cref="BuildingDef"/> stays cheap.
+/// </summary>
+public sealed class MarketDef
+{
+    public const int One = 10_000;
+    public const int Tiers = 5;
+
+    public readonly byte Item;
+    public readonly int[] BasePrice;   // cents, index = grade 1 to 5 minus one (an ungraded item sells at the tier 1 price)
+    public readonly int DropBp;        // 1 to 5000: the share of the current demand lost on each sale
+    public readonly int RecoverBp;     // basis points regained per game day
+    public readonly int FloorBp;       // demand never falls below this
+
+    public MarketDef(int item, int[] basePrice, int dropBp, int recoverBp, int floorBp = 0)
+    {
+        if (basePrice == null || basePrice.Length != Tiers) throw new System.ArgumentException("a market needs " + Tiers + " base prices");
+        Item = (byte)item; BasePrice = (int[])basePrice.Clone(); DropBp = dropBp; RecoverBp = recoverBp; FloorBp = floorBp;
+    }
+}
+
 /// <summary>Static description of a building type. Built from data files by Sim.Content, or by hand in tests.</summary>
 public readonly struct BuildingDef
 {
@@ -85,9 +111,10 @@ public readonly struct BuildingDef
     public readonly CropDef Crop;    // only meaningful for plots
     public readonly int Interval;    // ticks between actions, only meaningful for harvesters, planters and suppliers
     public readonly int Price;       // cents per item, only meaningful for suppliers
+    public readonly MarketDef? Market; // only meaningful for dealers
 
-    public BuildingDef(ushort id, byte width, byte height, bool rotatable, BuildingKind kind = BuildingKind.Inert, int param = 0, int cost = 0, CropDef crop = default, int interval = 0, int price = 0)
+    public BuildingDef(ushort id, byte width, byte height, bool rotatable, BuildingKind kind = BuildingKind.Inert, int param = 0, int cost = 0, CropDef crop = default, int interval = 0, int price = 0, MarketDef? market = null)
     {
-        Id = id; Width = width; Height = height; Rotatable = rotatable; Kind = kind; Param = param; Cost = cost; Crop = crop; Interval = interval; Price = price;
+        Id = id; Width = width; Height = height; Rotatable = rotatable; Kind = kind; Param = param; Cost = cost; Crop = crop; Interval = interval; Price = price; Market = market;
     }
 }

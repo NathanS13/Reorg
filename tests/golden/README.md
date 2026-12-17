@@ -18,6 +18,7 @@ Until it exists the golden tests pass without checking anything.
 | M1 step 5 | Water: wells, sprinklers, wilting. A dry counter per plant cell is saved and hashed. World snapshot, replay and protocol format version 4 | 0D9673844C97B0F6 |
 | M1 step 6 | Harvester and planter added to `data/content.json` (new content hash; the bots do not use them, so the final state hash is unchanged). No format change | 0D9673844C97B0F6 |
 | M1 step 7 | Machines get a third state word (extra recipe inputs), suppliers, the flower and gummy recipes in content. World snapshot, replay and protocol format version 5 | 02D74C735E629116 |
+| M1 step 8 | Dealers and the market: per-product demand is saved and hashed in the economy section, dealer buildings in content. World snapshot, replay and protocol format version 6 | E6881F3AC8FEFF63 |
 
 A version bump makes the old file unreadable on purpose ("unsupported replay version"), so the golden tests fail until it is recorded again.
 After recording, CI replays it on Linux and Windows, which is the cross-platform check.

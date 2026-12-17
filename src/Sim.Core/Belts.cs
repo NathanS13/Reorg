@@ -216,6 +216,8 @@ public sealed partial class World
             }
             case BuildingKind.Processor:
                 return ProcessorTake(e, item, commit);
+            case BuildingKind.Dealer:
+                return DealerTake(e, def, item, commit);
             default:
                 return false;
         }

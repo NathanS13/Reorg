@@ -122,6 +122,7 @@ public static class ContentLoader
             if (recipes.Count > 65535) throw new ContentException("too many recipes");
 
             var defs = new BuildingDef[buildingNames.Count];
+            var marketItems = new HashSet<int>();
             for (int i = 0; i < buildingEls.Count; i++)
             {
                 JsonElement b = buildingEls[i];
@@ -155,6 +156,14 @@ public static class ContentLoader
                 }
                 else if (!farmMachine && b.TryGetProperty("interval", out _)) throw new ContentException("building '" + id + "': only a harvester, planter or supplier has an interval");
                 if (!supplier && b.TryGetProperty("price", out _)) throw new ContentException("building '" + id + "': only a supplier has a price");
+                MarketDef? market = null;
+                if (kinds[i + 1] == BuildingKind.Dealer)
+                {
+                    if (rot) throw new ContentException("building '" + id + "': a dealer must set \"rotatable\": false");
+                    market = ReadMarketDef(b, id, itemNames);
+                    if (!marketItems.Add(market.Item)) throw new ContentException("building '" + id + "': another dealer already buys '" + itemNames[market.Item] + "'");
+                }
+                else if (b.TryGetProperty("market", out _)) throw new ContentException("building '" + id + "': only a dealer has a market");
                 if (kinds[i + 1] == BuildingKind.Processor)
                 {
                     string rname = Str(b, "recipe");
@@ -171,7 +180,7 @@ public static class ContentLoader
                     crop = ReadCrop(b, id, itemNames);
                 }
                 else if (b.TryGetProperty("crop", out _)) throw new ContentException("building '" + id + "': only a plot can have a crop");
-                defs[i + 1] = new BuildingDef((ushort)(i + 1), (byte)w, (byte)h, rot, kinds[i + 1], param, cost, crop, interval, price);
+                defs[i + 1] = new BuildingDef((ushort)(i + 1), (byte)w, (byte)h, rot, kinds[i + 1], param, cost, crop, interval, price, market);
             }
 
             RecipeDef[] recipeArr = recipes.ToArray();
@@ -192,6 +201,13 @@ public static class ContentLoader
             BuildingDef d = defs[i];
             Text(s, buildingNames[i]);
             s.WriteU16(d.Id); s.WriteU8(d.Width); s.WriteU8(d.Height); s.WriteBool(d.Rotatable); s.WriteU8((byte)d.Kind); s.WriteI32(d.Param); s.WriteI32(d.Cost); s.WriteI32(d.Interval); s.WriteI32(d.Price);
+            s.WriteBool(d.Market != null);
+            if (d.Market != null)
+            {
+                s.WriteU8(d.Market.Item);
+                for (int t = 0; t < MarketDef.Tiers; t++) s.WriteI32(d.Market.BasePrice[t]);
+                s.WriteI32(d.Market.DropBp); s.WriteI32(d.Market.RecoverBp); s.WriteI32(d.Market.FloorBp);
+            }
             CropDef c = d.Crop;
             s.WriteI32(c.SeedCost); s.WriteU16(c.SeedHours); s.WriteU16(c.GrowHours);
             s.WriteU8(c.YieldMin); s.WriteU8(c.YieldMax); s.WriteU8(c.OutputItem); s.WriteU8(c.Quality); s.WriteU16(c.WiltHours);
@@ -265,6 +281,30 @@ public static class ContentLoader
         return new CropDef(seedCost, seedHours, growHours, yMin, yMax, output, quality, wilt);
     }
 
+    private static MarketDef ReadMarketDef(JsonElement building, string id, List<string> itemNames)
+    {
+        string where = "building '" + id + "' market";
+        JsonElement m = Req(building, "market");
+        if (m.ValueKind != JsonValueKind.Object) throw new ContentException(where + " must be an object");
+        string itemName = Str(m, "item");
+        int item = itemNames.IndexOf(itemName);
+        if (item <= 0) throw new ContentException(where + ": unknown item '" + itemName + "'");
+        JsonElement prices = Req(m, "basePrices");
+        if (prices.ValueKind != JsonValueKind.Array || prices.GetArrayLength() != MarketDef.Tiers)
+            throw new ContentException(where + ": 'basePrices' must hold " + MarketDef.Tiers + " numbers, one per grade");
+        var basePrice = new int[MarketDef.Tiers];
+        for (int t = 0; t < MarketDef.Tiers; t++)
+        {
+            if (prices[t].ValueKind != JsonValueKind.Number || !prices[t].TryGetInt32(out int p) || p < 0 || p > 1_000_000)
+                throw new ContentException(where + ": each base price must be an integer from 0 to 1000000 cents");
+            basePrice[t] = p;
+        }
+        int drop = Int(m, "dropBp", 1, 5000, where);
+        int recover = Int(m, "recoverBp", 0, MarketDef.One, where);
+        int floor = m.TryGetProperty("floorBp", out _) ? Int(m, "floorBp", 0, 5000, where) : 0;
+        return new MarketDef(item, basePrice, drop, recover, floor);
+    }
+
     private static int Small(JsonElement v, string where)
     {
         if (v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out int n) || n < 1 || n > 8) throw new ContentException(where + " must be an integer from 1 to 8");
@@ -315,6 +355,7 @@ public static class ContentLoader
             case "harvester": return BuildingKind.Harvester;
             case "planter": return BuildingKind.Planter;
             case "supplier": return BuildingKind.Supplier;
+            case "dealer": return BuildingKind.Dealer;
             default: throw new ContentException("building '" + building + "': unknown kind '" + text + "'");
         }
     }

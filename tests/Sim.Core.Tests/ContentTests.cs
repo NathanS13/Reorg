@@ -287,4 +287,76 @@ public class ContentTests
         Assert.Contains("only a supplier has a price", Msg(WithPlot("\"size\": [1, 1], \"kind\": \"belt\", \"price\": 5", NoCrop)));
         Assert.NotEqual(ContentLoader.Parse(WithPlot(full, NoCrop)).Hash, ContentLoader.Parse(WithPlot(full.Replace("\"price\": 25", "\"price\": 26"), NoCrop)).Hash);
     }
+
+    [Fact]
+    public void TheShippedDealersBuyOneProductEachWithTheirOwnDemandCurve()
+    {
+        var c = ContentLoader.LoadFile(ShippedPath);
+        foreach (string name in new[] { "corner_dealer", "flower_dealer", "gummy_dealer" })
+        {
+            var d = c.Buildings[c.BuildingId(name)];
+            Assert.Equal(BuildingKind.Dealer, d.Kind);
+            Assert.False(d.Rotatable);
+            Assert.NotNull(d.Market);
+        }
+        var flower = c.Buildings[c.BuildingId("flower_dealer")].Market!;
+        Assert.Equal("flower_bag", c.ItemNames[flower.Item]);
+        Assert.Equal(5, flower.BasePrice.Length);
+        for (int t = 1; t < 5; t++) Assert.True(flower.BasePrice[t] > flower.BasePrice[t - 1], "a better grade should sell for more");
+
+        // a world made from it has a market for each of the three products and none for the rest
+        var w = c.CreateWorld(1, 1, 3);
+        Assert.True(w.HasMarket(Array.IndexOf(c.ItemNames, "fresh_flower")));
+        Assert.True(w.HasMarket(Array.IndexOf(c.ItemNames, "flower_bag")));
+        Assert.True(w.HasMarket(Array.IndexOf(c.ItemNames, "gummy_pack")));
+        Assert.False(w.HasMarket(Array.IndexOf(c.ItemNames, "dried_flower")));
+    }
+
+    private static string WithDealer(string fields)
+        => @"{ ""items"": [ { ""id"": ""raw_material"" }, { ""id"": ""product"" }, { ""id"": ""bag"" } ],
+              ""buildings"": [ { ""id"": ""d"", ""size"": [2, 2], ""kind"": ""dealer"", " + fields + @" } ],
+              ""recipes"": [] }";
+
+    private const string GoodMarket = "\"market\": { \"item\": \"bag\", \"basePrices\": [10, 20, 30, 40, 50], \"dropBp\": 100, \"recoverBp\": 2400, \"floorBp\": 500 }";
+
+    [Fact]
+    public void DealersNeedAWellFormedMarket()
+    {
+        string Msg(string json) => Assert.Throws<ContentException>(() => ContentLoader.Parse(json)).Message;
+        string rigid = "\"rotatable\": false, ";
+
+        var ok = ContentLoader.Parse(WithDealer(rigid + GoodMarket)).Buildings[1].Market!;
+        Assert.Equal(40, ok.BasePrice[3]); Assert.Equal(100, ok.DropBp); Assert.Equal(2400, ok.RecoverBp); Assert.Equal(500, ok.FloorBp);
+
+        Assert.Contains("a dealer must set", Msg(WithDealer(GoodMarket)));
+        Assert.Contains("missing field 'market'", Msg(WithDealer(rigid + "\"cost\": 5")));
+        Assert.Contains("unknown item 'nope'", Msg(WithDealer(rigid + GoodMarket.Replace("\"bag\"", "\"nope\""))));
+        Assert.Contains("must hold 5 numbers", Msg(WithDealer(rigid + GoodMarket.Replace("[10, 20, 30, 40, 50]", "[10, 20, 30]"))));
+        Assert.Contains("each base price", Msg(WithDealer(rigid + GoodMarket.Replace("[10, 20, 30, 40, 50]", "[10, 20, -3, 40, 50]"))));
+        Assert.Contains("'dropBp' must be an integer from 1 to 5000", Msg(WithDealer(rigid + GoodMarket.Replace("\"dropBp\": 100", "\"dropBp\": 0"))));
+        Assert.Contains("'recoverBp' must be an integer from 0 to 10000", Msg(WithDealer(rigid + GoodMarket.Replace("\"recoverBp\": 2400", "\"recoverBp\": 10001"))));
+        string belt = @"{ ""items"": [ { ""id"": ""raw_material"" }, { ""id"": ""product"" }, { ""id"": ""bag"" } ],
+              ""buildings"": [ { ""id"": ""b"", ""size"": [1, 1], ""kind"": ""belt"", " + GoodMarket + @" } ], ""recipes"": [] }";
+        Assert.Contains("only a dealer has a market", Msg(belt));
+
+        // changing any number of the market changes the content hash
+        ulong hash = ContentLoader.Parse(WithDealer(rigid + GoodMarket)).Hash;
+        Assert.NotEqual(hash, ContentLoader.Parse(WithDealer(rigid + GoodMarket.Replace("[10, 20, 30, 40, 50]", "[10, 20, 30, 40, 51]"))).Hash);
+        Assert.NotEqual(hash, ContentLoader.Parse(WithDealer(rigid + GoodMarket.Replace("\"floorBp\": 500", "\"floorBp\": 501"))).Hash);
+    }
+
+    [Fact]
+    public void TwoDealersMayNotBuyTheSameProduct()
+    {
+        string json = @"{ ""items"": [ { ""id"": ""raw_material"" }, { ""id"": ""product"" }, { ""id"": ""bag"" } ],
+              ""buildings"": [
+                { ""id"": ""d1"", ""size"": [2, 2], ""rotatable"": false, ""kind"": ""dealer"", " + GoodMarket + @" },
+                { ""id"": ""d2"", ""size"": [2, 2], ""rotatable"": false, ""kind"": ""dealer"", " + GoodMarket + @" } ],
+              ""recipes"": [] }";
+        Assert.Contains("another dealer already buys 'bag'", Assert.Throws<ContentException>(() => ContentLoader.Parse(json)).Message);
+
+        var d = new MarketDef(Item.Raw, new[] { 1, 2, 3, 4, 5 }, 100, 100);
+        var defs = new[] { default, new BuildingDef(1, 2, 2, false, BuildingKind.Dealer, market: d), new BuildingDef(2, 2, 2, false, BuildingKind.Dealer, market: d) };
+        Assert.Throws<ArgumentException>(() => new World(1, 1, 1, defs));
+    }
 }

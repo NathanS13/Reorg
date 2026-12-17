@@ -58,6 +58,7 @@ public sealed partial class World
     private void WriteEconomy(CanonSink s)
     {
         for (int i = 0; i < _wallet.Length; i++) { s.WriteI64(_wallet[i]); s.WriteBool(_funded[i]); }
+        WriteMarket(s);
     }
 
     private void ReadEconomy(CanonReader r)
@@ -69,5 +70,6 @@ public sealed partial class World
             _wallet[i] = v;
             _funded[i] = r.ReadBool();
         }
+        ReadMarket(r);
     }
 }
