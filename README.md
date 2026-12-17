@@ -143,7 +143,7 @@ Decisions are in `docs/M1-DECISIONS.md`.
 - [x] 3. Items with quality (the belt item variant byte)
 - [x] 4. Plots and plants
 - [x] 5. Water: wells and sprinklers
-- [ ] 6. Harvester and planter machines
+- [x] 6. Harvester and planter machines
 - [ ] 7. Quality recipes, packager, gummy line
 - [ ] 8. Dealer and market (one district)
 - [ ] 9. Bots run the economy; real costs and starting cash in content

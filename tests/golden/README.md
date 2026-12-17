@@ -16,6 +16,7 @@ Until it exists the golden tests pass without checking anything.
 | M1 step 3 | Item quality: sinks now sum the grades they take and processors carry grade sums (rules changed, no format change) | C73E117E1C0AF9DD |
 | M1 step 4 | Plots and plants: avatar carry stack, farming RNG stream, plant cells in the snapshot. World snapshot, replay and protocol format version 3 | F35CF39738FDF40A |
 | M1 step 5 | Water: wells, sprinklers, wilting. A dry counter per plant cell is saved and hashed. World snapshot, replay and protocol format version 4 | 0D9673844C97B0F6 |
+| M1 step 6 | Harvester and planter added to `data/content.json` (new content hash; the bots do not use them, so the final state hash is unchanged). No format change | 0D9673844C97B0F6 |
 
 A version bump makes the old file unreadable on purpose ("unsupported replay version"), so the golden tests fail until it is recorded again.
 After recording, CI replays it on Linux and Windows, which is the cross-platform check.

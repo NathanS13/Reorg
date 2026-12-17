@@ -129,8 +129,17 @@ public static class ContentLoader
                 int w = Small(size[0], "building '" + id + "' width"), h = Small(size[1], "building '" + id + "' height");
                 bool rot = !b.TryGetProperty("rotatable", out JsonElement rv) || rv.ValueKind != JsonValueKind.False;
                 int param = b.TryGetProperty("param", out _) ? Int(b, "param", 0, int.MaxValue, "building '" + id + "'") : 0;
-                if (kinds[i + 1] == BuildingKind.Well || kinds[i + 1] == BuildingKind.Sprinkler)
+                int interval = 0;
+                bool farmMachine = kinds[i + 1] == BuildingKind.Harvester || kinds[i + 1] == BuildingKind.Planter;
+                if (kinds[i + 1] == BuildingKind.Well || kinds[i + 1] == BuildingKind.Sprinkler || farmMachine)
                     param = Int(b, "radius", 1, 32, "building '" + id + "'");
+                if (farmMachine)
+                {
+                    interval = Int(b, "interval", 1, 3600, "building '" + id + "'");
+                    if (kinds[i + 1] == BuildingKind.Planter && rot) throw new ContentException("building '" + id + "': a planter must set \"rotatable\": false");
+                    if (w != 1 || h != 1) throw new ContentException("building '" + id + "': a harvester or planter is 1x1");
+                }
+                else if (b.TryGetProperty("interval", out _)) throw new ContentException("building '" + id + "': only a harvester or planter has an interval");
                 if (kinds[i + 1] == BuildingKind.Processor)
                 {
                     string rname = Str(b, "recipe");
@@ -147,7 +156,7 @@ public static class ContentLoader
                     crop = ReadCrop(b, id, itemNames);
                 }
                 else if (b.TryGetProperty("crop", out _)) throw new ContentException("building '" + id + "': only a plot can have a crop");
-                defs[i + 1] = new BuildingDef((ushort)(i + 1), (byte)w, (byte)h, rot, kinds[i + 1], param, cost, crop);
+                defs[i + 1] = new BuildingDef((ushort)(i + 1), (byte)w, (byte)h, rot, kinds[i + 1], param, cost, crop, interval);
             }
 
             RecipeDef[] recipeArr = recipes.ToArray();
@@ -167,7 +176,7 @@ public static class ContentLoader
         {
             BuildingDef d = defs[i];
             Text(s, buildingNames[i]);
-            s.WriteU16(d.Id); s.WriteU8(d.Width); s.WriteU8(d.Height); s.WriteBool(d.Rotatable); s.WriteU8((byte)d.Kind); s.WriteI32(d.Param); s.WriteI32(d.Cost);
+            s.WriteU16(d.Id); s.WriteU8(d.Width); s.WriteU8(d.Height); s.WriteBool(d.Rotatable); s.WriteU8((byte)d.Kind); s.WriteI32(d.Param); s.WriteI32(d.Cost); s.WriteI32(d.Interval);
             CropDef c = d.Crop;
             s.WriteI32(c.SeedCost); s.WriteU16(c.SeedHours); s.WriteU16(c.GrowHours);
             s.WriteU8(c.YieldMin); s.WriteU8(c.YieldMax); s.WriteU8(c.OutputItem); s.WriteU8(c.Quality); s.WriteU16(c.WiltHours);
@@ -269,6 +278,8 @@ public static class ContentLoader
             case "plot": return BuildingKind.Plot;
             case "well": return BuildingKind.Well;
             case "sprinkler": return BuildingKind.Sprinkler;
+            case "harvester": return BuildingKind.Harvester;
+            case "planter": return BuildingKind.Planter;
             default: throw new ContentException("building '" + building + "': unknown kind '" + text + "'");
         }
     }

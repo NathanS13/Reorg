@@ -65,3 +65,15 @@ Revisit each item marked "revisit" after the first playtest.
 - Formats: world snapshot, replay and network protocol are now version 4. The golden replay was re-recorded.
 - Open question for playtesting: whether 5 tiles of spray and 8 dry hours (a third of a game day) feel right. Both are plain numbers in `content.json`.
 
+## Harvester and planter machines (M1 step 6, implemented)
+
+- Two new building kinds, both 1x1: a **harvester** (rotatable, the rotation is the output direction) and a **planter** (not rotatable). Each has a reach `radius` (a circle of whole tiles, same test as the sprinkler) and an `interval` (ticks between two actions). Starting values: both radius 6 (a 4x4 plot is fully in reach from the tile next to it), interval 60 (one cell a second). Harvester 6,000 cents, planter 3,500. All tuning guesses for step 12.
+- Cells are scanned in row-major order from the top of the circle, so every machine picks the same cell. A machine that finds nothing waits one interval and looks again, so idle machines are cheap.
+- **Harvester**: takes the first ripe cell in reach with the same rules as a hand harvest. It needs room for the crop's biggest yield (buffer of 8, the same as processors), and it holds one kind and grade of item at a time, so a cell with a different crop waits until the buffer is empty. A wilted plant in reach is cleared with no yield and no random draw, even when the buffer is full. Each tick it pushes one item onto the tile in front: belt, splitter, sink or processor, trying the preferred lane first. With nothing in front it fills up and stops.
+- **Planter**: plants the first empty cell in reach and charges the seed to the wallet of the player who placed it, whether or not that player is online. If the wallet cannot pay for a cell it skips that cell. A machine with no owner plants nothing. So a farm with a planter and a harvester runs by itself and spends seed money forever; leaving the game does not stop it.
+- State sits in the entity words, so it is hashed and saved with no format change: harvester A = count | cooldown, B = item | lane; planter A = cooldown. The step order is processors, farm machines, belts, then the hourly plant growth.
+- Demolishing refunds like any building. Items inside a demolished harvester are lost.
+- The planter does not look at water. It will happily seed a plot nobody waters, and the seeds wilt; the harvester then clears them and the planter reseeds. A smarter planter (skip dry cells) is a possible later upgrade.
+- Content rules: `radius` 1 to 32 and `interval` 1 to 3600 are required for both, size must be 1x1, a planter must set `"rotatable": false`, and `interval` is refused on anything else. Both are in the content hash.
+- No format version changed. The golden replay was re-recorded only because the content hash moved; the final state hash is the same as step 5 because the bots do not use the new buildings.
+

@@ -13,7 +13,9 @@
     { "id": "cannabis_plot", "size": [4, 4], "rotatable": false, "kind": "plot", "cost": 5000,
       "crop": { "seedCost": 200, "seedHours": 6, "growHours": 36, "yieldMin": 2, "yieldMax": 4, "output": "fresh_flower", "quality": 3, "wiltHours": 8 } },
     { "id": "well",      "size": [1, 1], "rotatable": false, "kind": "well", "radius": 12, "cost": 3000 },
-    { "id": "sprinkler", "size": [1, 1], "rotatable": false, "kind": "sprinkler", "radius": 5, "cost": 800 }
+    { "id": "sprinkler", "size": [1, 1], "rotatable": false, "kind": "sprinkler", "radius": 5, "cost": 800 },
+    { "id": "harvester", "size": [1, 1], "rotatable": true,  "kind": "harvester", "radius": 6, "interval": 60, "cost": 6000 },
+    { "id": "planter",   "size": [1, 1], "rotatable": false, "kind": "planter",   "radius": 6, "interval": 60, "cost": 3500 }
   ],
   "recipes": [
     { "id": "process_basic", "machine": "processor",

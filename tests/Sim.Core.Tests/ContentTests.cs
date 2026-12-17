@@ -182,4 +182,36 @@ public class ContentTests
         Assert.Contains("'radius' must be an integer from 1 to 32", Msg(WithPlot(well + ", \"radius\": 0", crop: "\"note\": 1")));
         Assert.Equal(7, ContentLoader.Parse(WithPlot(well + ", \"radius\": 7", crop: "\"note\": 1")).Buildings[2].Param);
     }
+
+    [Fact]
+    public void TheShippedHarvesterAndPlanterLoad()
+    {
+        var c = ContentLoader.LoadFile(ShippedPath);
+        var harvester = c.Buildings[c.BuildingId("harvester")];
+        var planter = c.Buildings[c.BuildingId("planter")];
+        Assert.Equal(BuildingKind.Harvester, harvester.Kind); Assert.True(harvester.Rotatable);
+        Assert.Equal(6, harvester.Param); Assert.Equal(60, harvester.Interval); Assert.Equal(6000, harvester.Cost);
+        Assert.Equal(BuildingKind.Planter, planter.Kind); Assert.False(planter.Rotatable);
+        Assert.Equal(6, planter.Param); Assert.Equal(60, planter.Interval); Assert.Equal(3500, planter.Cost);
+    }
+
+    [Fact]
+    public void FarmMachinesNeedARadiusAnIntervalAndASingleTile()
+    {
+        string Msg(string json) => Assert.Throws<ContentException>(() => ContentLoader.Parse(json)).Message;
+        string NoCrop = "\"note\": 1";
+        string harvester = "\"size\": [1, 1], \"kind\": \"harvester\"";
+        string planter = "\"size\": [1, 1], \"rotatable\": false, \"kind\": \"planter\"";
+
+        Assert.Contains("missing field 'radius'", Msg(WithPlot(harvester + ", \"interval\": 30", NoCrop)));
+        Assert.Contains("missing field 'interval'", Msg(WithPlot(harvester + ", \"radius\": 4", NoCrop)));
+        Assert.Contains("'interval' must be an integer from 1 to 3600", Msg(WithPlot(harvester + ", \"radius\": 4, \"interval\": 0", NoCrop)));
+        Assert.Contains("1x1", Msg(WithPlot(harvester.Replace("[1, 1]", "[2, 1]") + ", \"radius\": 4, \"interval\": 30", NoCrop)));
+        Assert.Contains("a planter must set", Msg(WithPlot(planter.Replace("\"rotatable\": false, ", "") + ", \"radius\": 4, \"interval\": 30", NoCrop)));
+        Assert.Contains("only a harvester or planter has an interval", Msg(WithPlot("\"size\": [1, 1], \"kind\": \"belt\", \"interval\": 5", NoCrop)));
+
+        var ok = ContentLoader.Parse(WithPlot(harvester + ", \"radius\": 4, \"interval\": 30", NoCrop));
+        Assert.Equal(30, ok.Buildings[2].Interval);
+        Assert.NotEqual(ok.Hash, ContentLoader.Parse(WithPlot(harvester + ", \"radius\": 4, \"interval\": 31", NoCrop)).Hash);
+    }
 }

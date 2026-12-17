@@ -111,6 +111,7 @@ public sealed partial class World
         RunAvatars();
         RunSources();
         RunMachines();
+        RunFarmMachines(); // harvesters and planters work the plots, harvesters put flowers on belts
         RunBelts();   // sinks consume inside the belt hand-off, so there is no separate sink pass
         RunFarm();    // plants grow on the hour
         Tick++;

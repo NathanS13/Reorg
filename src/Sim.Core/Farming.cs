@@ -9,7 +9,7 @@ public enum PlantStage : byte
     Seed = 1,
     Growing = 2,
     Ripe = 3,
-    Wilted = 4, // reserved for the water step: a plant that stayed dry too long
+    Wilted = 4, // a plant that stayed dry too long; harvesting it (by hand or by a harvester machine) just clears the cell
 }
 
 /// <summary>
@@ -46,7 +46,7 @@ public sealed partial class World
     private byte[] _cellWet = Array.Empty<byte>();       // scratch, rebuilt on every hour tick, not state
     private int[] _wellScratch = new int[16];
 
-    private const int MaxWaterRadius = 32;
+    private const int MaxReachRadius = 32;
 
     // ---- storage -----------------------------------------------------------------------------------------
 
@@ -131,23 +131,36 @@ public sealed partial class World
         int i = e * MaxCells + cell;
         if (_cellStage[i] == (byte)PlantStage.Wilted)   // a dead plant is just cleared away: no yield, no hands needed
         {
-            _cellStage[i] = 0; _cellHours[i] = 0; _cellQuality[i] = 0; _cellDry[i] = 0;
+            ClearCell(i);
             return true;
         }
         if (_cellStage[i] != (byte)PlantStage.Ripe) return false;
 
         CropDef crop = def.Crop;
-        int lo = crop.YieldMin, hi = crop.YieldMax < lo ? lo : crop.YieldMax;
         int item = Item.Make(crop.OutputItem, _cellQuality[i]);
         int have = Avatars.CarryCount[c.Player];
         if (have > 0 && Avatars.CarryItem[c.Player] != item) return false; // hands are full of something else
-        if (have + hi > Avatars.MaxCarry) return false;                     // room is checked for the biggest possible yield
+        if (have + MaxYield(crop) > Avatars.MaxCarry) return false;         // room is checked for the biggest possible yield
 
-        int yield = lo + (hi > lo ? (int)_rng[(int)SystemId.Farming].NextBounded((uint)(hi - lo + 1)) : 0);
+        int yield = DrawYield(crop);
         Avatars.CarryItem[c.Player] = item;
         Avatars.CarryCount[c.Player] = (byte)(have + yield);
-        _cellStage[i] = 0; _cellHours[i] = 0; _cellQuality[i] = 0; _cellDry[i] = 0;
+        ClearCell(i);
         return true;
+    }
+
+    private static int MaxYield(in CropDef crop) => crop.YieldMax < crop.YieldMin ? crop.YieldMin : crop.YieldMax;
+
+    /// <summary>How many items one harvested cell gives. Draws from the farming stream exactly once per harvest (not at all when the range is a single number).</summary>
+    private int DrawYield(in CropDef crop)
+    {
+        int lo = crop.YieldMin, hi = MaxYield(crop);
+        return lo + (hi > lo ? (int)_rng[(int)SystemId.Farming].NextBounded((uint)(hi - lo + 1)) : 0);
+    }
+
+    private void ClearCell(int i)
+    {
+        _cellStage[i] = 0; _cellHours[i] = 0; _cellQuality[i] = 0; _cellDry[i] = 0;
     }
 
     private bool DoDeposit(in Command c)
@@ -216,7 +229,7 @@ public sealed partial class World
 
     // ---- water -------------------------------------------------------------------------------------------
 
-    private static int WaterRadius(in BuildingDef d) => d.Param < 0 ? 0 : (d.Param > MaxWaterRadius ? MaxWaterRadius : d.Param);
+    private static int ReachRadius(in BuildingDef d) => d.Param < 0 ? 0 : (d.Param > MaxReachRadius ? MaxReachRadius : d.Param);
 
     /// <summary>Collects the entity indices of all wells into the scratch list and returns how many.</summary>
     private int CollectWells()
@@ -241,7 +254,7 @@ public sealed partial class World
         {
             int w = _wellScratch[i];
             TryGetDef(Entities.TypeOf(w), out var wd);
-            int r = WaterRadius(wd);
+            int r = ReachRadius(wd);
             int dx = Entities.XOf(w) - sx, dy = Entities.YOf(w) - sy;
             if (dx * dx + dy * dy <= r * r) return true;
         }
@@ -260,7 +273,7 @@ public sealed partial class World
             TryGetDef(Entities.TypeOf(s), out var sd);
             if (sd.Kind != BuildingKind.Sprinkler || !SprinklerRuns(s, wells)) continue;
 
-            int r = WaterRadius(sd), sx = Entities.XOf(s), sy = Entities.YOf(s);
+            int r = ReachRadius(sd), sx = Entities.XOf(s), sy = Entities.YOf(s);
             for (int ty = sy - r; ty <= sy + r; ty++)
                 for (int tx = sx - r; tx <= sx + r; tx++)
                 {
@@ -285,7 +298,7 @@ public sealed partial class World
             if (!Entities.IsAlive(s)) continue;
             TryGetDef(Entities.TypeOf(s), out var sd);
             if (sd.Kind != BuildingKind.Sprinkler) continue;
-            int r = WaterRadius(sd), dx = x - Entities.XOf(s), dy = y - Entities.YOf(s);
+            int r = ReachRadius(sd), dx = x - Entities.XOf(s), dy = y - Entities.YOf(s);
             if (dx * dx + dy * dy <= r * r && SprinklerRuns(s, wells)) return true;
         }
         return false;

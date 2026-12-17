@@ -12,6 +12,8 @@ public enum BuildingKind : byte
     Plot = 6,      // farm plot, not rotatable, up to 16 plant cells (one per tile), the crop is in BuildingDef.Crop (see Farming.cs)
     Well = 7,      // Param = feed radius in tiles: sprinklers within this distance run (see Farming.cs)
     Sprinkler = 8, // Param = spray radius in tiles: plant cells within this distance are watered, if a well feeds the sprinkler
+    Harvester = 9, // 1x1, rotation = output direction, Param = reach radius in tiles, Interval = ticks per cell (see FarmMachines.cs)
+    Planter = 10,  // 1x1, not rotatable, Param = reach radius in tiles, Interval = ticks per cell (see FarmMachines.cs)
 }
 
 /// <summary>
@@ -80,9 +82,10 @@ public readonly struct BuildingDef
     public readonly int Param;
     public readonly int Cost;        // build cost in cents, 0 = free (M1 spec step 1)
     public readonly CropDef Crop;    // only meaningful for plots
+    public readonly int Interval;    // ticks between actions, only meaningful for harvesters and planters
 
-    public BuildingDef(ushort id, byte width, byte height, bool rotatable, BuildingKind kind = BuildingKind.Inert, int param = 0, int cost = 0, CropDef crop = default)
+    public BuildingDef(ushort id, byte width, byte height, bool rotatable, BuildingKind kind = BuildingKind.Inert, int param = 0, int cost = 0, CropDef crop = default, int interval = 0)
     {
-        Id = id; Width = width; Height = height; Rotatable = rotatable; Kind = kind; Param = param; Cost = cost; Crop = crop;
+        Id = id; Width = width; Height = height; Rotatable = rotatable; Kind = kind; Param = param; Cost = cost; Crop = crop; Interval = interval;
     }
 }
