@@ -208,10 +208,83 @@ public class ContentTests
         Assert.Contains("'interval' must be an integer from 1 to 3600", Msg(WithPlot(harvester + ", \"radius\": 4, \"interval\": 0", NoCrop)));
         Assert.Contains("1x1", Msg(WithPlot(harvester.Replace("[1, 1]", "[2, 1]") + ", \"radius\": 4, \"interval\": 30", NoCrop)));
         Assert.Contains("a planter must set", Msg(WithPlot(planter.Replace("\"rotatable\": false, ", "") + ", \"radius\": 4, \"interval\": 30", NoCrop)));
-        Assert.Contains("only a harvester or planter has an interval", Msg(WithPlot("\"size\": [1, 1], \"kind\": \"belt\", \"interval\": 5", NoCrop)));
+        Assert.Contains("only a harvester, planter or supplier has an interval", Msg(WithPlot("\"size\": [1, 1], \"kind\": \"belt\", \"interval\": 5", NoCrop)));
 
         var ok = ContentLoader.Parse(WithPlot(harvester + ", \"radius\": 4, \"interval\": 30", NoCrop));
         Assert.Equal(30, ok.Buildings[2].Interval);
         Assert.NotEqual(ok.Hash, ContentLoader.Parse(WithPlot(harvester + ", \"radius\": 4, \"interval\": 31", NoCrop)).Hash);
+    }
+
+    [Fact]
+    public void TheShippedChainHasMultiInputRecipesQualityShiftsAndSuppliers()
+    {
+        var c = ContentLoader.LoadFile(ShippedPath);
+        var mix = c.Recipes[c.RecipeId("mix_gummies")];
+        Assert.Equal(3, mix.InputKinds);
+        Assert.Equal(1, mix.InputCount); Assert.Equal(2, mix.Input1Count); Assert.Equal(1, mix.Input2Count);
+        Assert.Equal("ground_flower", c.ItemNames[mix.InputItem]);
+        Assert.Equal("sweet_base", c.ItemNames[mix.Input1Item]);
+        Assert.Equal("gel_base", c.ItemNames[mix.Input2Item]);
+        Assert.Equal(4, mix.OutputCount);
+        Assert.Equal(1, c.Recipes[c.RecipeId("trim_flower")].QualityShift);
+        Assert.Equal(-1, c.Recipes[c.RecipeId("grind_flower")].QualityShift);
+        Assert.Equal(2, c.Recipes[c.RecipeId("grind_flower")].OutputCount);
+        Assert.Equal(1, c.Recipes[c.RecipeId("dry_flower")].InputKinds);
+
+        // both packaging recipes belong to the one packager
+        ushort packager = c.BuildingId("packager");
+        Assert.Equal(packager, c.Recipes[c.RecipeId("bag_flower")].Machine);
+        Assert.Equal(packager, c.Recipes[c.RecipeId("pack_gummies")].Machine);
+
+        var sweet = c.Buildings[c.BuildingId("sweet_supplier")];
+        Assert.Equal(BuildingKind.Supplier, sweet.Kind);
+        Assert.Equal("sweet_base", c.ItemNames[Item.TypeOf(sweet.Param)]);
+        Assert.Equal(3, Item.QualityOf(sweet.Param));
+        Assert.Equal(120, sweet.Interval); Assert.Equal(40, sweet.Price);
+    }
+
+    private const string ChainItems = "\"items\": [ { \"id\": \"raw_material\" }, { \"id\": \"product\" }, { \"id\": \"a\" }, { \"id\": \"b\" }, { \"id\": \"c\" }, { \"id\": \"d\" } ]";
+
+    private static string Recipe(string inputs, string extra = "")
+        => "{ " + ChainItems + @", ""buildings"": [ { ""id"": ""m"", ""size"": [2, 2], ""kind"": ""processor"", ""recipe"": ""r"" } ],
+            ""recipes"": [ { ""id"": ""r"", ""machine"": ""m"", ""inputs"": [ " + inputs + @" ], ""outputs"": [ { ""item"": ""d"", ""count"": 1 } ], ""ticks"": 10" + extra + @" } ] }";
+
+    [Fact]
+    public void RecipesTakeOneToThreeDifferentInputsAndAQualityShift()
+    {
+        string Msg(string json) => Assert.Throws<ContentException>(() => ContentLoader.Parse(json)).Message;
+        string a = "{ \"item\": \"a\", \"count\": 1 }", b = "{ \"item\": \"b\", \"count\": 2 }", c = "{ \"item\": \"c\", \"count\": 3 }", d = "{ \"item\": \"d\", \"count\": 1 }";
+
+        var ok = ContentLoader.Parse(Recipe(a + ", " + b + ", " + c, ", \"qualityShift\": -2")).Recipes[1];
+        Assert.Equal(3, ok.InputKinds); Assert.Equal(3, ok.Input2Count); Assert.Equal(-2, ok.QualityShift);
+
+        Assert.Contains("one to three entries", Msg(Recipe(a + ", " + b + ", " + c + ", " + d)));
+        Assert.Contains("one to three entries", Msg(Recipe("")));
+        Assert.Contains("listed twice", Msg(Recipe(a + ", " + a)));
+        Assert.Contains("unknown item 'zzz'", Msg(Recipe(a + ", { \"item\": \"zzz\", \"count\": 1 }")));
+        Assert.Contains("'qualityShift' must be an integer from -4 to 4", Msg(Recipe(a, ", \"qualityShift\": 5")));
+        Assert.NotEqual(ContentLoader.Parse(Recipe(a)).Hash, ContentLoader.Parse(Recipe(a, ", \"qualityShift\": 1")).Hash);
+        Assert.NotEqual(ContentLoader.Parse(Recipe(a)).Hash, ContentLoader.Parse(Recipe(a + ", " + b)).Hash);
+    }
+
+    [Fact]
+    public void SuppliersNeedAnItemAGradeAnIntervalAndAPrice()
+    {
+        string Msg(string json) => Assert.Throws<ContentException>(() => ContentLoader.Parse(json)).Message;
+        string NoCrop = "\"note\": 1";
+        string basic = "\"size\": [1, 1], \"kind\": \"supplier\"";
+        string full = basic + ", \"item\": \"flower\", \"quality\": 3, \"interval\": 60, \"price\": 25";
+
+        var ok = ContentLoader.Parse(WithPlot(full, NoCrop)).Buildings[2];
+        Assert.Equal(60, ok.Interval); Assert.Equal(25, ok.Price); Assert.Equal(3, Item.QualityOf(ok.Param));
+
+        Assert.Contains("missing field 'item'", Msg(WithPlot(basic, NoCrop)));
+        Assert.Contains("unknown item 'weed'", Msg(WithPlot(full.Replace("\"flower\"", "\"weed\""), NoCrop)));
+        Assert.Contains("'quality' must be an integer from 1 to 5", Msg(WithPlot(full.Replace("\"quality\": 3", "\"quality\": 0"), NoCrop)));
+        Assert.Contains("missing field 'interval'", Msg(WithPlot(full.Replace(", \"interval\": 60", ""), NoCrop)));
+        Assert.Contains("missing field 'price'", Msg(WithPlot(full.Replace(", \"price\": 25", ""), NoCrop)));
+        Assert.Contains("a supplier is 1x1", Msg(WithPlot(full.Replace("[1, 1]", "[2, 1]"), NoCrop)));
+        Assert.Contains("only a supplier has a price", Msg(WithPlot("\"size\": [1, 1], \"kind\": \"belt\", \"price\": 5", NoCrop)));
+        Assert.NotEqual(ContentLoader.Parse(WithPlot(full, NoCrop)).Hash, ContentLoader.Parse(WithPlot(full.Replace("\"price\": 25", "\"price\": 26"), NoCrop)).Hash);
     }
 }

@@ -11,7 +11,7 @@ public sealed partial class World
     public const int ChunkSize = 32;
     public const int ChunkTiles = ChunkSize * ChunkSize;
     public const byte ServerPlayer = 255;
-    public const int FormatVersion = 4;
+    public const int FormatVersion = 5;
 
     /// <summary>Avatar speed: 4.5 tiles per second at 60 ticks per second = 0.075 tiles per tick (4915 / 65536).</summary>
     public static readonly Fx AvatarSpeed = Fx.FromRaw(4915);
@@ -110,6 +110,7 @@ public sealed partial class World
 
         RunAvatars();
         RunSources();
+        RunSuppliers();    // ingredient suppliers sell items onto belts, like sources that cost money
         RunMachines();
         RunFarmMachines(); // harvesters and planters work the plots, harvesters put flowers on belts
         RunBelts();   // sinks consume inside the belt hand-off, so there is no separate sink pass

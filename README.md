@@ -144,7 +144,7 @@ Decisions are in `docs/M1-DECISIONS.md`.
 - [x] 4. Plots and plants
 - [x] 5. Water: wells and sprinklers
 - [x] 6. Harvester and planter machines
-- [ ] 7. Quality recipes, packager, gummy line
+- [x] 7. Quality recipes, packager, gummy line
 - [ ] 8. Dealer and market (one district)
 - [ ] 9. Bots run the economy; real costs and starting cash in content
 - [ ] 10. Save, load, join and replay with the economy; re-record the golden replay

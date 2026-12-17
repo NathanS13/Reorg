@@ -12,7 +12,7 @@ public sealed class EntityPool
     private int[] _x, _y;
     private byte[] _rot;
     private byte[] _owner;    // player slot that placed the entity, or NoOwner
-    private int[] _a, _b;     // per-entity state words: source cooldown / splitter toggle / sink count, and a second word
+    private int[] _a, _b, _c; // per-entity state words: source cooldown / splitter toggle / sink count, a second word, and a third (processors with more than one input)
     private int _highWater;   // indices >= this were never used
     private int _hint;        // every index below this is alive
     public int AliveCount { get; private set; }
@@ -22,7 +22,7 @@ public sealed class EntityPool
     {
         _gen = new int[capacity]; _alive = new bool[capacity]; _type = new ushort[capacity];
         _x = new int[capacity]; _y = new int[capacity]; _rot = new byte[capacity]; _owner = new byte[capacity];
-        _a = new int[capacity]; _b = new int[capacity];
+        _a = new int[capacity]; _b = new int[capacity]; _c = new int[capacity];
     }
 
     /// <summary>One past the highest index ever used. Iterate 0 .. HighWater-1 and skip dead slots.</summary>
@@ -41,6 +41,8 @@ public sealed class EntityPool
     public void SetA(int index, int v) => _a[index] = v;
     public int GetB(int index) => _b[index];
     public void SetB(int index, int v) => _b[index] = v;
+    public int GetC(int index) => _c[index];
+    public void SetC(int index, int v) => _c[index] = v;
 
     public EntityId Create(ushort type, int x, int y, byte rot, byte owner = NoOwner)
     {
@@ -52,7 +54,7 @@ public sealed class EntityPool
             _gen[i] = 1; // fresh slot
             _highWater++;
         }
-        _alive[i] = true; _type[i] = type; _x[i] = x; _y[i] = y; _rot[i] = rot; _owner[i] = owner; _a[i] = 0; _b[i] = 0;
+        _alive[i] = true; _type[i] = type; _x[i] = x; _y[i] = y; _rot[i] = rot; _owner[i] = owner; _a[i] = 0; _b[i] = 0; _c[i] = 0;
         _hint = i + 1;
         AliveCount++;
         return new EntityId(i, _gen[i]);
@@ -79,7 +81,7 @@ public sealed class EntityPool
         int cap = Math2.NextPow2(hw < 64 ? 64 : hw);
         _gen = new int[cap]; _alive = new bool[cap]; _type = new ushort[cap];
         _x = new int[cap]; _y = new int[cap]; _rot = new byte[cap]; _owner = new byte[cap];
-        _a = new int[cap]; _b = new int[cap];
+        _a = new int[cap]; _b = new int[cap]; _c = new int[cap];
         _highWater = hw;
         AliveCount = 0;
         for (int i = 0; i < hw; i++)
@@ -87,7 +89,7 @@ public sealed class EntityPool
             _gen[i] = s.ReadI32();
             _alive[i] = s.ReadBool();
             if (!_alive[i]) continue;
-            _type[i] = s.ReadU16(); _x[i] = s.ReadI32(); _y[i] = s.ReadI32(); _rot[i] = s.ReadU8(); _owner[i] = s.ReadU8(); _a[i] = s.ReadI32(); _b[i] = s.ReadI32();
+            _type[i] = s.ReadU16(); _x[i] = s.ReadI32(); _y[i] = s.ReadI32(); _rot[i] = s.ReadU8(); _owner[i] = s.ReadU8(); _a[i] = s.ReadI32(); _b[i] = s.ReadI32(); _c[i] = s.ReadI32();
             if (_owner[i] >= Avatars.MaxPlayers && _owner[i] != NoOwner) throw new InvalidDataException("entity owner out of range");
             AliveCount++;
         }
@@ -98,7 +100,7 @@ public sealed class EntityPool
     {
         int n = _gen.Length * 2;
         Array.Resize(ref _gen, n); Array.Resize(ref _alive, n); Array.Resize(ref _type, n);
-        Array.Resize(ref _x, n); Array.Resize(ref _y, n); Array.Resize(ref _rot, n); Array.Resize(ref _owner, n); Array.Resize(ref _a, n); Array.Resize(ref _b, n);
+        Array.Resize(ref _x, n); Array.Resize(ref _y, n); Array.Resize(ref _rot, n); Array.Resize(ref _owner, n); Array.Resize(ref _a, n); Array.Resize(ref _b, n); Array.Resize(ref _c, n);
     }
 
     public void WriteState(CanonSink s)
@@ -108,7 +110,7 @@ public sealed class EntityPool
         {
             s.WriteI32(_gen[i]);
             s.WriteBool(_alive[i]);
-            if (_alive[i]) { s.WriteU16(_type[i]); s.WriteI32(_x[i]); s.WriteI32(_y[i]); s.WriteU8(_rot[i]); s.WriteU8(_owner[i]); s.WriteI32(_a[i]); s.WriteI32(_b[i]); }
+            if (_alive[i]) { s.WriteU16(_type[i]); s.WriteI32(_x[i]); s.WriteI32(_y[i]); s.WriteU8(_rot[i]); s.WriteU8(_owner[i]); s.WriteI32(_a[i]); s.WriteI32(_b[i]); s.WriteI32(_c[i]); }
         }
     }
 }

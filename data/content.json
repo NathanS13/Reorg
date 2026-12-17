@@ -2,7 +2,16 @@
   "items": [
     { "id": "raw_material" },
     { "id": "product" },
-    { "id": "fresh_flower" }
+    { "id": "fresh_flower" },
+    { "id": "dried_flower" },
+    { "id": "trimmed_flower" },
+    { "id": "flower_bag" },
+    { "id": "ground_flower" },
+    { "id": "sweet_base" },
+    { "id": "gel_base" },
+    { "id": "gummy_mix" },
+    { "id": "gummies" },
+    { "id": "gummy_pack" }
   ],
   "buildings": [
     { "id": "belt",      "size": [1, 1], "rotatable": true, "kind": "belt" },
@@ -15,12 +24,52 @@
     { "id": "well",      "size": [1, 1], "rotatable": false, "kind": "well", "radius": 12, "cost": 3000 },
     { "id": "sprinkler", "size": [1, 1], "rotatable": false, "kind": "sprinkler", "radius": 5, "cost": 800 },
     { "id": "harvester", "size": [1, 1], "rotatable": true,  "kind": "harvester", "radius": 6, "interval": 60, "cost": 6000 },
-    { "id": "planter",   "size": [1, 1], "rotatable": false, "kind": "planter",   "radius": 6, "interval": 60, "cost": 3500 }
+    { "id": "planter",   "size": [1, 1], "rotatable": false, "kind": "planter",   "radius": 6, "interval": 60, "cost": 3500 },
+    { "id": "dryer",     "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "dry_flower",  "cost": 8000 },
+    { "id": "trimmer",   "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "trim_flower", "cost": 7000 },
+    { "id": "grinder",   "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "grind_flower", "cost": 5000 },
+    { "id": "mixer",     "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "mix_gummies", "cost": 12000 },
+    { "id": "mold_line", "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "mold_gummies", "cost": 15000 },
+    { "id": "packager",  "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "bag_flower",  "cost": 6000 },
+    { "id": "sweet_supplier", "size": [1, 1], "rotatable": true, "kind": "supplier", "item": "sweet_base", "quality": 3, "interval": 120, "price": 40, "cost": 1500 },
+    { "id": "gel_supplier",   "size": [1, 1], "rotatable": true, "kind": "supplier", "item": "gel_base",   "quality": 3, "interval": 240, "price": 60, "cost": 1500 }
   ],
   "recipes": [
     { "id": "process_basic", "machine": "processor",
       "inputs":  [ { "item": "raw_material", "count": 2 } ],
       "outputs": [ { "item": "product", "count": 1 } ],
-      "ticks": 120 }
+      "ticks": 120 },
+
+    { "id": "dry_flower", "machine": "dryer",
+      "inputs":  [ { "item": "fresh_flower", "count": 3 } ],
+      "outputs": [ { "item": "dried_flower", "count": 2 } ],
+      "ticks": 600 },
+    { "id": "trim_flower", "machine": "trimmer",
+      "inputs":  [ { "item": "dried_flower", "count": 2 } ],
+      "outputs": [ { "item": "trimmed_flower", "count": 1 } ],
+      "qualityShift": 1,
+      "ticks": 300 },
+    { "id": "bag_flower", "machine": "packager",
+      "inputs":  [ { "item": "trimmed_flower", "count": 3 } ],
+      "outputs": [ { "item": "flower_bag", "count": 1 } ],
+      "ticks": 240 },
+
+    { "id": "grind_flower", "machine": "grinder",
+      "inputs":  [ { "item": "dried_flower", "count": 1 } ],
+      "outputs": [ { "item": "ground_flower", "count": 2 } ],
+      "qualityShift": -1,
+      "ticks": 180 },
+    { "id": "mix_gummies", "machine": "mixer",
+      "inputs":  [ { "item": "ground_flower", "count": 1 }, { "item": "sweet_base", "count": 2 }, { "item": "gel_base", "count": 1 } ],
+      "outputs": [ { "item": "gummy_mix", "count": 4 } ],
+      "ticks": 480 },
+    { "id": "mold_gummies", "machine": "mold_line",
+      "inputs":  [ { "item": "gummy_mix", "count": 4 } ],
+      "outputs": [ { "item": "gummies", "count": 4 } ],
+      "ticks": 360 },
+    { "id": "pack_gummies", "machine": "packager",
+      "inputs":  [ { "item": "gummies", "count": 4 } ],
+      "outputs": [ { "item": "gummy_pack", "count": 1 } ],
+      "ticks": 240 }
   ]
 }

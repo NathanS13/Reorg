@@ -14,6 +14,7 @@ public enum BuildingKind : byte
     Sprinkler = 8, // Param = spray radius in tiles: plant cells within this distance are watered, if a well feeds the sprinkler
     Harvester = 9, // 1x1, rotation = output direction, Param = reach radius in tiles, Interval = ticks per cell (see FarmMachines.cs)
     Planter = 10,  // 1x1, not rotatable, Param = reach radius in tiles, Interval = ticks per cell (see FarmMachines.cs)
+    Supplier = 11, // 1x1, rotation = output direction, Param = the item it sells (type | grade << 8), Interval = ticks per item, Price = cents per item, paid by its owner (see Supply.cs)
 }
 
 /// <summary>
@@ -82,10 +83,11 @@ public readonly struct BuildingDef
     public readonly int Param;
     public readonly int Cost;        // build cost in cents, 0 = free (M1 spec step 1)
     public readonly CropDef Crop;    // only meaningful for plots
-    public readonly int Interval;    // ticks between actions, only meaningful for harvesters and planters
+    public readonly int Interval;    // ticks between actions, only meaningful for harvesters, planters and suppliers
+    public readonly int Price;       // cents per item, only meaningful for suppliers
 
-    public BuildingDef(ushort id, byte width, byte height, bool rotatable, BuildingKind kind = BuildingKind.Inert, int param = 0, int cost = 0, CropDef crop = default, int interval = 0)
+    public BuildingDef(ushort id, byte width, byte height, bool rotatable, BuildingKind kind = BuildingKind.Inert, int param = 0, int cost = 0, CropDef crop = default, int interval = 0, int price = 0)
     {
-        Id = id; Width = width; Height = height; Rotatable = rotatable; Kind = kind; Param = param; Cost = cost; Crop = crop; Interval = interval;
+        Id = id; Width = width; Height = height; Rotatable = rotatable; Kind = kind; Param = param; Cost = cost; Crop = crop; Interval = interval; Price = price;
     }
 }

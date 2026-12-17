@@ -112,10 +112,12 @@ public static class ContentLoader
                 if (mid <= 0) throw new ContentException("recipe '" + id + "': unknown machine '" + machine + "'");
                 if (kinds[mid] != BuildingKind.Processor) throw new ContentException("recipe '" + id + "': '" + machine + "' is not a processor");
 
-                Stack(r, "inputs", id, itemNames, out int inItem, out int inCount);
+                Inputs(r, id, itemNames, out int[] inItems, out int[] inCounts);
                 Stack(r, "outputs", id, itemNames, out int outItem, out int outCount);
                 int ticks = Int(r, "ticks", 1, 30000, "recipe '" + id + "'");
-                recipes.Add(new RecipeDef((ushort)(recipes.Count), (ushort)mid, (byte)inItem, (byte)inCount, (byte)outItem, (byte)outCount, (ushort)ticks));
+                int shift = r.TryGetProperty("qualityShift", out _) ? Int(r, "qualityShift", -4, 4, "recipe '" + id + "'") : 0;
+                recipes.Add(new RecipeDef((ushort)(recipes.Count), (ushort)mid, (byte)inItems[0], (byte)inCounts[0], (byte)outItem, (byte)outCount, (ushort)ticks,
+                                          shift, (byte)inItems[1], (byte)inCounts[1], (byte)inItems[2], (byte)inCounts[2]));
             }
             if (recipes.Count > 65535) throw new ContentException("too many recipes");
 
@@ -129,8 +131,9 @@ public static class ContentLoader
                 int w = Small(size[0], "building '" + id + "' width"), h = Small(size[1], "building '" + id + "' height");
                 bool rot = !b.TryGetProperty("rotatable", out JsonElement rv) || rv.ValueKind != JsonValueKind.False;
                 int param = b.TryGetProperty("param", out _) ? Int(b, "param", 0, int.MaxValue, "building '" + id + "'") : 0;
-                int interval = 0;
+                int interval = 0, price = 0;
                 bool farmMachine = kinds[i + 1] == BuildingKind.Harvester || kinds[i + 1] == BuildingKind.Planter;
+                bool supplier = kinds[i + 1] == BuildingKind.Supplier;
                 if (kinds[i + 1] == BuildingKind.Well || kinds[i + 1] == BuildingKind.Sprinkler || farmMachine)
                     param = Int(b, "radius", 1, 32, "building '" + id + "'");
                 if (farmMachine)
@@ -139,7 +142,19 @@ public static class ContentLoader
                     if (kinds[i + 1] == BuildingKind.Planter && rot) throw new ContentException("building '" + id + "': a planter must set \"rotatable\": false");
                     if (w != 1 || h != 1) throw new ContentException("building '" + id + "': a harvester or planter is 1x1");
                 }
-                else if (b.TryGetProperty("interval", out _)) throw new ContentException("building '" + id + "': only a harvester or planter has an interval");
+                if (supplier)
+                {
+                    string where = "building '" + id + "'";
+                    string itemName = Str(b, "item");
+                    int itemId = itemNames.IndexOf(itemName);
+                    if (itemId <= 0) throw new ContentException(where + ": unknown item '" + itemName + "'");
+                    param = Item.Make(itemId, Int(b, "quality", Item.MinQuality, Item.MaxQuality, where));
+                    interval = Int(b, "interval", 1, 3600, where);
+                    price = Int(b, "price", 0, 1_000_000, where);
+                    if (w != 1 || h != 1) throw new ContentException(where + ": a supplier is 1x1");
+                }
+                else if (!farmMachine && b.TryGetProperty("interval", out _)) throw new ContentException("building '" + id + "': only a harvester, planter or supplier has an interval");
+                if (!supplier && b.TryGetProperty("price", out _)) throw new ContentException("building '" + id + "': only a supplier has a price");
                 if (kinds[i + 1] == BuildingKind.Processor)
                 {
                     string rname = Str(b, "recipe");
@@ -156,7 +171,7 @@ public static class ContentLoader
                     crop = ReadCrop(b, id, itemNames);
                 }
                 else if (b.TryGetProperty("crop", out _)) throw new ContentException("building '" + id + "': only a plot can have a crop");
-                defs[i + 1] = new BuildingDef((ushort)(i + 1), (byte)w, (byte)h, rot, kinds[i + 1], param, cost, crop, interval);
+                defs[i + 1] = new BuildingDef((ushort)(i + 1), (byte)w, (byte)h, rot, kinds[i + 1], param, cost, crop, interval, price);
             }
 
             RecipeDef[] recipeArr = recipes.ToArray();
@@ -176,7 +191,7 @@ public static class ContentLoader
         {
             BuildingDef d = defs[i];
             Text(s, buildingNames[i]);
-            s.WriteU16(d.Id); s.WriteU8(d.Width); s.WriteU8(d.Height); s.WriteBool(d.Rotatable); s.WriteU8((byte)d.Kind); s.WriteI32(d.Param); s.WriteI32(d.Cost); s.WriteI32(d.Interval);
+            s.WriteU16(d.Id); s.WriteU8(d.Width); s.WriteU8(d.Height); s.WriteBool(d.Rotatable); s.WriteU8((byte)d.Kind); s.WriteI32(d.Param); s.WriteI32(d.Cost); s.WriteI32(d.Interval); s.WriteI32(d.Price);
             CropDef c = d.Crop;
             s.WriteI32(c.SeedCost); s.WriteU16(c.SeedHours); s.WriteU16(c.GrowHours);
             s.WriteU8(c.YieldMin); s.WriteU8(c.YieldMax); s.WriteU8(c.OutputItem); s.WriteU8(c.Quality); s.WriteU16(c.WiltHours);
@@ -188,6 +203,7 @@ public static class ContentLoader
             Text(s, recipeNames[i]);
             s.WriteU16(r.Id); s.WriteU16(r.Machine); s.WriteU8(r.InputItem); s.WriteU8(r.InputCount);
             s.WriteU8(r.OutputItem); s.WriteU8(r.OutputCount); s.WriteU16(r.Ticks);
+            s.WriteI32(r.QualityShift); s.WriteU8(r.Input1Item); s.WriteU8(r.Input1Count); s.WriteU8(r.Input2Item); s.WriteU8(r.Input2Count);
         }
         return s.Hash;
     }
@@ -258,11 +274,29 @@ public static class ContentLoader
     private static void Stack(JsonElement recipe, string field, string recipeId, List<string> itemNames, out int item, out int count)
     {
         var list = new List<JsonElement>(Arr(recipe, field));
-        if (list.Count != 1) throw new ContentException("recipe '" + recipeId + "': '" + field + "' must hold exactly one entry in M0");
+        if (list.Count != 1) throw new ContentException("recipe '" + recipeId + "': '" + field + "' must hold exactly one entry");
         string name = Str(list[0], "item");
         item = itemNames.IndexOf(name);
         if (item <= 0) throw new ContentException("recipe '" + recipeId + "': unknown item '" + name + "'");
         count = Int(list[0], "count", 1, World.MachineBuffer, "recipe '" + recipeId + "'");
+    }
+
+    /// <summary>A recipe's inputs: one to three different items with a count each. The arrays always have three slots; unused ones are 0.</summary>
+    private static void Inputs(JsonElement recipe, string recipeId, List<string> itemNames, out int[] items, out int[] counts)
+    {
+        var list = new List<JsonElement>(Arr(recipe, "inputs"));
+        if (list.Count < 1 || list.Count > 3) throw new ContentException("recipe '" + recipeId + "': 'inputs' must hold one to three entries");
+        items = new int[3]; counts = new int[3];
+        for (int k = 0; k < list.Count; k++)
+        {
+            string name = Str(list[k], "item");
+            int item = itemNames.IndexOf(name);
+            if (item <= 0) throw new ContentException("recipe '" + recipeId + "': unknown item '" + name + "'");
+            for (int j = 0; j < k; j++)
+                if (items[j] == item) throw new ContentException("recipe '" + recipeId + "': input item '" + name + "' is listed twice");
+            items[k] = item;
+            counts[k] = Int(list[k], "count", 1, World.MachineBuffer, "recipe '" + recipeId + "'");
+        }
     }
 
     private static BuildingKind Kind(string text, string building)
@@ -280,6 +314,7 @@ public static class ContentLoader
             case "sprinkler": return BuildingKind.Sprinkler;
             case "harvester": return BuildingKind.Harvester;
             case "planter": return BuildingKind.Planter;
+            case "supplier": return BuildingKind.Supplier;
             default: throw new ContentException("building '" + building + "': unknown kind '" + text + "'");
         }
     }

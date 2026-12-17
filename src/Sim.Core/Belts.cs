@@ -215,19 +215,7 @@ public sealed partial class World
                 return true;
             }
             case BuildingKind.Processor:
-            {
-                if (!TryGetRecipe(Entities.GetB(e) & 0xFFFF, out var recipe)) return false;
-                if (Item.TypeOf(item) != recipe.InputItem) return false;
-                int a = Entities.GetA(e);
-                int inn = a & 0xFF;
-                if (inn >= MachineBuffer) return false;
-                if (commit)
-                {
-                    Entities.SetA(e, (a & ~0xFF) | (inn + 1));
-                    Entities.SetB(e, Entities.GetB(e) + (Item.GradeOf(item) << InQualityShift)); // the buffer's grade sum rides in B
-                }
-                return true;
-            }
+                return ProcessorTake(e, item, commit);
             default:
                 return false;
         }

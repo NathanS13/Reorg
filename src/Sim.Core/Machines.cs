@@ -2,7 +2,12 @@ using System;
 
 namespace Reorg.Sim;
 
-/// <summary>One recipe: consumes <see cref="InputCount"/> of one item, produces <see cref="OutputCount"/> of another over <see cref="Ticks"/> ticks.</summary>
+/// <summary>
+/// One recipe: consumes up to three kinds of item (a count of each) and produces one kind over <see cref="Ticks"/> ticks.
+/// Input 0 is the original single input (<see cref="InputItem"/>, <see cref="InputCount"/>); inputs 1 and 2 are optional and are
+/// used when their count is above 0. The output grade is the average grade of everything the batch consumed plus
+/// <see cref="QualityShift"/>, kept between 1 and 5 (an ungraded batch stays ungraded).
+/// </summary>
 public readonly struct RecipeDef
 {
     public readonly ushort Id;        // 0 is reserved: "no recipe"
@@ -12,11 +17,33 @@ public readonly struct RecipeDef
     public readonly byte OutputItem;
     public readonly byte OutputCount;
     public readonly ushort Ticks;
+    public readonly sbyte QualityShift;   // added to the average input grade: positive refines, negative degrades
+    public readonly byte Input1Item;
+    public readonly byte Input1Count;     // 0 = this recipe has no second input
+    public readonly byte Input2Item;
+    public readonly byte Input2Count;     // 0 = this recipe has no third input
 
-    public RecipeDef(ushort id, ushort machine, byte inputItem, byte inputCount, byte outputItem, byte outputCount, ushort ticks)
+    public RecipeDef(ushort id, ushort machine, byte inputItem, byte inputCount, byte outputItem, byte outputCount, ushort ticks,
+                     int qualityShift = 0, byte input1Item = 0, byte input1Count = 0, byte input2Item = 0, byte input2Count = 0)
     {
         Id = id; Machine = machine; InputItem = inputItem; InputCount = inputCount;
-        OutputItem = outputItem; OutputCount = outputCount; Ticks = ticks;
+        OutputItem = outputItem; OutputCount = outputCount; Ticks = ticks; QualityShift = (sbyte)qualityShift;
+        Input1Item = input1Item; Input1Count = input1Count; Input2Item = input2Item; Input2Count = input2Count;
+    }
+
+    /// <summary>How many kinds of item the recipe takes (1 to 3).</summary>
+    public int InputKinds => Input2Count > 0 ? 3 : (Input1Count > 0 ? 2 : 1);
+
+    public int NeedOf(int k) => k == 0 ? InputCount : (k == 1 ? Input1Count : Input2Count);
+    public int InputItemOf(int k) => k == 0 ? InputItem : (k == 1 ? Input1Item : Input2Item);
+
+    /// <summary>Which input an item of this type fills, or -1 when the recipe does not use it.</summary>
+    public int InputSlotOf(int itemType)
+    {
+        if (itemType == InputItem) return 0;
+        if (Input1Count > 0 && itemType == Input1Item) return 1;
+        if (Input2Count > 0 && itemType == Input2Item) return 2;
+        return -1;
     }
 }
 
@@ -30,16 +57,19 @@ public enum MachineStatus : byte
 }
 
 /// <summary>
-/// Processor machines (M0 spec section 7). A processor is a 2x2 building. It accepts input items from any belt or source
-/// pointing at one of its tiles, works for the recipe's tick count, and pushes finished items onto the tile just in front
-/// of its facing edge (first tile of that edge). State lives in the entity's two words, so it is hashed with the entities:
-///   A = input count (bits 0-7) | output count (bits 8-15) | progress (bits 16-31, 0 = not working, 1..Ticks = working)
-///   B = recipe id (bits 0-15) | next output lane (bit 16) | input grade sum (bits 17-22) | output grade sum (bits 23-28) | batch grade (bits 29-31)
+/// Processor machines (M0 spec section 7, extended in M1 step 7). A processor is a 2x2 building. It accepts input items from any belt or
+/// source pointing at one of its tiles, works for the recipe's tick count, and pushes finished items onto the tile just in front
+/// of its facing edge (first tile of that edge). State lives in the entity's three words, so it is hashed with the entities:
+///   A = input 0 count (bits 0-7) | output count (bits 8-15) | progress (bits 16-31, 0 = not working, 1..Ticks = working)
+///   B = recipe id (bits 0-15) | next output lane (bit 16) | input 0 grade sum (bits 17-22) | output grade sum (bits 23-28) | batch grade (bits 29-31)
+///   C = input 1 count (bits 0-7) | input 1 grade sum (bits 8-13) | input 2 count (bits 14-21) | input 2 grade sum (bits 22-27)
+/// A recipe with one input uses only A and B, exactly as in M0 and M1 step 3.
 ///
 /// Quality. Items carry a grade 0 to 5 (<see cref="Item"/>). A machine does not remember items one by one, only counts and
-/// the sum of their grades, so a buffer is a blend. When a batch starts it takes its proportional share of the input sum and
-/// its grade is that share's average, rounded half up. Finished items join the output sum, and each item pushed out carries the
-/// average grade of what is waiting, rounded half up. Whole numbers only. Recipes that raise or lower the grade come in M1 step 7.
+/// the sum of their grades per input, so a buffer is a blend. When a batch starts it takes its proportional share of each input's sum;
+/// the batch grade is the average over everything it took, rounded half up, plus the recipe's quality shift, kept from 1 to 5 (an average of 0, an ungraded
+/// batch, stays 0). Finished items join the output sum, and each item pushed out carries the average grade of what is waiting, rounded half up.
+/// Whole numbers only.
 /// </summary>
 public sealed partial class World
 {
@@ -69,6 +99,7 @@ public sealed partial class World
         int lane = (Entities.GetB(id.Index) >> 16) & 1;
         Entities.SetB(id.Index, r.Id | (lane << 16));
         Entities.SetA(id.Index, 0); // switching recipes empties the buffers (and their grade sums) and cancels work in progress
+        Entities.SetC(id.Index, 0);
         return true;
     }
 
@@ -89,6 +120,8 @@ public sealed partial class World
     private void RunMachines()
     {
         uint stamp = Tick + 1;
+        Span<int> cnt = stackalloc int[3];   // per input: items waiting, and the sum of their grades
+        Span<int> sum = stackalloc int[3];
         for (int e = 0; e < Entities.HighWater; e++)
         {
             if (!Entities.IsAlive(e)) continue;
@@ -97,10 +130,13 @@ public sealed partial class World
 
             int bw = Entities.GetB(e);
             if (!TryGetRecipe(bw & 0xFFFF, out var r)) continue;
-            int a = Entities.GetA(e);
-            int inn = a & 0xFF, outn = (a >> 8) & 0xFF, prog = (a >> 16) & 0xFFFF, lane = (bw >> 16) & 1;
-            int inQ = (bw >> InQualityShift) & QualitySumMask, outQ = (bw >> OutQualityShift) & QualitySumMask;
+            int a = Entities.GetA(e), cw = Entities.GetC(e);
+            int outn = (a >> 8) & 0xFF, prog = (a >> 16) & 0xFFFF, lane = (bw >> 16) & 1;
+            int outQ = (bw >> OutQualityShift) & QualitySumMask;
             int batchQ = (bw >> BatchQualityShift) & BatchQualityMask;
+            cnt[0] = a & 0xFF; sum[0] = (bw >> InQualityShift) & QualitySumMask;
+            cnt[1] = cw & 0xFF; sum[1] = (cw >> 8) & QualitySumMask;
+            cnt[2] = (cw >> 14) & 0xFF; sum[2] = (cw >> 22) & QualitySumMask;
 
             // 1. push one finished item onto whatever is in front, trying the preferred lane first
             if (outn > 0)
@@ -129,29 +165,85 @@ public sealed partial class World
                 if (prog > r.Ticks) { outn += r.OutputCount; outQ += batchQ * r.OutputCount; prog = 0; batchQ = 0; }
             }
 
-            // 3. start a new batch if there is input and room for the result
-            if (prog == 0 && inn >= r.InputCount && outn + r.OutputCount <= MachineBuffer)
+            // 3. start a new batch if every input is stocked and there is room for the result
+            if (prog == 0 && outn + r.OutputCount <= MachineBuffer)
             {
-                int take = 0;
-                if (inn > 0 && r.InputCount > 0)
+                int kinds = r.InputKinds;
+                bool ready = true;
+                for (int k = 0; k < kinds; k++) if (cnt[k] < r.NeedOf(k)) { ready = false; break; }
+                if (ready)
                 {
-                    take = inQ * r.InputCount / inn;                          // this batch's share of the buffered grade sum
-                    batchQ = (take + r.InputCount / 2) / r.InputCount;        // its average grade, rounded half up
+                    int total = 0, grades = 0;
+                    for (int k = 0; k < kinds; k++)
+                    {
+                        int need = r.NeedOf(k), take = 0;
+                        if (cnt[k] > 0 && need > 0) take = sum[k] * need / cnt[k];   // this batch's share of the buffered grade sum
+                        grades += take; total += need;
+                        sum[k] -= take;
+                        cnt[k] -= need;
+                        if (cnt[k] == 0) sum[k] = 0;
+                    }
+                    batchQ = total > 0 ? (grades + total / 2) / total : 0;           // average grade of the whole batch, rounded half up
+                    if (batchQ > 0 && r.QualityShift != 0)
+                    {
+                        batchQ += r.QualityShift;
+                        if (batchQ < Item.MinQuality) batchQ = Item.MinQuality;
+                        if (batchQ > Item.MaxQuality) batchQ = Item.MaxQuality;
+                    }
+                    prog = 1;
                 }
-                inQ -= take;
-                inn -= r.InputCount;
-                if (inn == 0) inQ = 0;
-                prog = 1;
             }
 
-            Entities.SetA(e, inn | (outn << 8) | (prog << 16));
-            Entities.SetB(e, (bw & 0xFFFF) | (lane << 16) | (inQ << InQualityShift) | (outQ << OutQualityShift) | (batchQ << BatchQualityShift));
+            Entities.SetA(e, cnt[0] | (outn << 8) | (prog << 16));
+            Entities.SetB(e, (bw & 0xFFFF) | (lane << 16) | (sum[0] << InQualityShift) | (outQ << OutQualityShift) | (batchQ << BatchQualityShift));
+            Entities.SetC(e, cnt[1] | (sum[1] << 8) | (cnt[2] << 14) | (sum[2] << 22));
         }
+    }
+
+    /// <summary>
+    /// Offers an item to a processor. True when its recipe uses that kind of item and the kind's buffer has room; with commit the item
+    /// is taken (its count goes up and its grade joins that input's sum). Used by every way an item can arrive: belts, sources, harvesters, suppliers and hands.
+    /// </summary>
+    private bool ProcessorTake(int e, int item, bool commit)
+    {
+        int bw = Entities.GetB(e);
+        if (!TryGetRecipe(bw & 0xFFFF, out var recipe)) return false;
+        int slot = recipe.InputSlotOf(Item.TypeOf(item));
+        if (slot < 0) return false;
+        int grade = Item.GradeOf(item);
+        if (slot == 0)
+        {
+            int a = Entities.GetA(e);
+            int inn = a & 0xFF;
+            if (inn >= MachineBuffer) return false;
+            if (commit)
+            {
+                Entities.SetA(e, (a & ~0xFF) | (inn + 1));
+                Entities.SetB(e, bw + (grade << InQualityShift));
+            }
+            return true;
+        }
+        int c = Entities.GetC(e);
+        int shift = slot == 1 ? 0 : 14;
+        int n = (c >> shift) & 0xFF;
+        if (n >= MachineBuffer) return false;
+        if (commit)
+        {
+            c = (c & ~(0xFF << shift)) | ((n + 1) << shift);
+            c += grade << (shift + 8);
+            Entities.SetC(e, c);
+        }
+        return true;
     }
 
     // ---- read-only views for renderers, tools and tests ---------------------------------------------------
 
+    /// <summary>Items waiting in the buffer of input 0 (the only input of a one-input recipe).</summary>
     public int MachineInput(int entity) => Entities.GetA(entity) & 0xFF;
+    /// <summary>Items waiting in the buffer of input k (0 to 2).</summary>
+    public int MachineInputCount(int entity, int k) => k == 0 ? Entities.GetA(entity) & 0xFF : (k == 1 ? Entities.GetC(entity) & 0xFF : (Entities.GetC(entity) >> 14) & 0xFF);
+    /// <summary>Sum of the grades of the items waiting in the buffer of input k (0 to 2).</summary>
+    public int MachineInputGradeSum(int entity, int k) => k == 0 ? (Entities.GetB(entity) >> InQualityShift) & QualitySumMask : (k == 1 ? (Entities.GetC(entity) >> 8) & QualitySumMask : (Entities.GetC(entity) >> 22) & QualitySumMask);
     public int MachineOutput(int entity) => (Entities.GetA(entity) >> 8) & 0xFF;
     /// <summary>0 when not working, otherwise 1..recipe ticks.</summary>
     public int MachineProgress(int entity) => (Entities.GetA(entity) >> 16) & 0xFFFF;
@@ -175,7 +267,8 @@ public sealed partial class World
         if (!TryGetRecipe(MachineRecipe(entity), out var r)) return MachineStatus.Idle;
         if (MachineProgress(entity) > 0) return MachineStatus.Working;
         if (MachineOutput(entity) + r.OutputCount > MachineBuffer) return MachineStatus.BlockedOutput;
-        if (MachineInput(entity) < r.InputCount) return MachineStatus.StarvedInput;
+        for (int k = 0; k < r.InputKinds; k++)
+            if (MachineInputCount(entity, k) < r.NeedOf(k)) return MachineStatus.StarvedInput;
         return MachineStatus.Working;
     }
 }
