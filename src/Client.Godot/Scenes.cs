@@ -154,6 +154,7 @@ public partial class Main
             _server.Tick();
             _client.Poll();
             while (w.Tick < _ffTarget && _client.TryStep()) { }
+            _server.Poll();   // read the client's hash report for this tick, or the server decides the client fell behind
         }
         if (w.Tick >= _ffTarget)
         {
