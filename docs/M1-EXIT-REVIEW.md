@@ -80,6 +80,8 @@ Needs the Godot client and a person who has not seen the game. The client compil
 - [x] `exit-review` full run: all seven PASS (`docs/exit-review-results.md`)
 - [x] Both new mutations caught
 - [x] Golden replay re-recorded with real sales (12 minutes, content hash 39ECC9EFC70D6C1C, final hash 7767FD6D8186A715)
-- [ ] CI green on Windows and Linux with the new golden replay (after the commits are pushed)
+- [x] CI green on Windows and Linux with the new golden replay (runs for the step 12 commit, the second-OS commit and the two test-scene commits all passed; the run for the server fix failed once on `TcpSessionTests.A_content_mismatch_is_reported_over_a_real_socket`, a real-socket timing test, and passed unchanged on the next two runs - watch it, treat as flaky until it recurs) (2026-12-17)
 - [x] Long replay on a second OS: WSL Ubuntu 26.04, .NET 10.0.16 (net8.0 rolled forward with `DOTNET_ROLL_FORWARD=Major`), all 3,600 hashes matched, final F917AF55B834D47D at tick 215999 (2026-12-16)
-- [ ] Playtest (section 4), and a Host and Join session with the new client
+- [x] Host and Join session with the new client: two Godot instances on one PC, hashes matched (90 checked by the server, no mismatch) (2026-12-16)
+- [x] Hand playtest by the developer in the client, offline (2026-12-16): plant (F), harvest (G), sell (H), automated flower line, automated gummy line, wrong recipe stalls the line and fixing it resumes, build keys and overlays, dealers built and flower sold by hand. Bugs found and fixed on the way: the server dropped plant/harvest/deposit commands from clients (b322d0f); test-scene fast-forward did not read hash reports.
+- [ ] Playtest by a person who has not seen the game (criterion 7: empty lot to automated sales in 30 minutes, in-game hints only)
