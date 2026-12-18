@@ -172,6 +172,24 @@ public partial class Main
         Flash("Tool off: left click does nothing. Press its key again to turn it back on.");
     }
 
+    /// <summary>Keeps the K panel between the status text at the top and the build menu at the bottom, shrinking its text if it must.</summary>
+    private void LayoutMarketPanel()
+    {
+        float top = _hud != null ? _hud.Position.Y + _hud.Size.Y + 8 : 70;
+        float bottom = _bottom != null ? _bottom.GetGlobalRect().Position.Y - 8 : GetViewportRect().Size.Y - 120;
+        _marketPanel.OffsetTop = top;
+        float room = Math.Max(60, bottom - top);
+        int size = 16;
+        _marketLabel.AddThemeFontSizeOverride("font_size", size);
+        float need = _marketLabel.GetCombinedMinimumSize().Y + 16;
+        while (need > room && size > 9)
+        {
+            size--;
+            _marketLabel.AddThemeFontSizeOverride("font_size", size);
+            need = _marketLabel.GetCombinedMinimumSize().Y + 16;
+        }
+    }
+
     // ---- unlocks (M2 spec step 2) ----------------------------------------------------------------------------
 
     private int _pendingUnlock;   // the unlock the player last looked at, which U buys
@@ -371,7 +389,7 @@ public partial class Main
             if (_flash.Length > 0 && Time.GetTicksMsec() / 1000.0 < _flashUntil) text = _flash + (text.Length > 0 ? "\n" + text : "");
             _hint.Text = text;
         }
-        if (_marketLabel != null && _showMarket) _marketLabel.Text = MarketText(world);
+        if (_marketLabel != null && _showMarket) { _marketLabel.Text = MarketText(world); LayoutMarketPanel(); }
     }
 
     private string MarketText(World w)

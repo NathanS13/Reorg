@@ -89,7 +89,7 @@ public partial class Main
                     Unlocks = new[] { "gummy_line" },
                     Probes = new[] { (23, 25), (27, 35), (GummyPackagerX, GummyPackagerY) },
                     GummyPackagers = new[] { (GummyPackagerX, GummyPackagerY) },
-                    Note = "BLUEPRINTS: Ctrl+C then click two opposite corners around a whole line. Ctrl+V, move the mouse (blue = places, red = skipped), R turns it, left click builds it. Ctrl+S saves, Ctrl+O loads the next saved file.",
+                    Note = "BLUEPRINTS: Ctrl+C, then hold left click and drag a box around a whole line; letting go copies it and starts paste mode. Move the mouse (blue = places, red = skipped), R turns it, left click builds it. Ctrl+S saves, Ctrl+O loads the next saved file.",
                     Camera = new Vector2(30 * Tile, 29 * Tile),
                 };
             case Scene.Fronts:
@@ -132,7 +132,8 @@ public partial class Main
         _sceneStage = 0;
         _ffTarget = 0;
         _sceneNote = "";
-        _mapMode = true;   // look at the scene first; M goes back to your avatar
+        _mapMode = false;   // WASD walks you; the camera stays on the layout until you first move, and M frees it
+        _followHold = true;
         _cam.Position = spec.Camera;
         _cam.Zoom = new Vector2(0.6f, 0.6f);
     }

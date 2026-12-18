@@ -10,7 +10,7 @@ namespace Reorg.Client;
 
 // Blueprint controls (M2 step 3). All the rules live in Net.Lockstep/Blueprint.cs; this file only handles keys, the mouse and drawing.
 //
-//   Ctrl+C   pick two opposite corners; every building of yours fully inside is copied
+//   Ctrl+C   then hold left click and drag a rectangle; on release every building of yours fully inside is copied, and paste mode starts
 //   Ctrl+V   paste: a ghost follows the mouse, R turns it, left click builds it, right click or Esc stops
 //   Ctrl+S   save the copy to a file in your user data folder     Ctrl+O   load the next saved blueprint
 public partial class Main
@@ -56,7 +56,7 @@ public partial class Main
             case Key.C:
                 if (!CanAct) { Flash("Not connected to a game yet."); return true; }
                 _bpMode = BlueprintMode.SelectFirst;
-                Flash("Copy: click one corner, then the opposite corner. Right click or Esc stops.");
+                Flash("Copy: hold left click and drag over what you want; letting go copies it. Right click, Q or Esc stops.");
                 return true;
             case Key.V:
                 if (_blueprint == null || _blueprint.IsEmpty) { Flash("Nothing copied yet. Ctrl+C copies, Ctrl+O loads a saved one."); return true; }
@@ -79,7 +79,7 @@ public partial class Main
         if (message.Length > 0) Flash(message);
     }
 
-    /// <summary>Called for a left click while a blueprint mode is on.</summary>
+    /// <summary>Called when the left button goes down while a blueprint mode is on.</summary>
     private void BlueprintClick()
     {
         if (!CanAct) return;
@@ -87,9 +87,22 @@ public partial class Main
         switch (_bpMode)
         {
             case BlueprintMode.SelectFirst:
-                _bpCorner = (tx, ty);
+                _bpCorner = (tx, ty);   // the drag starts here
                 _bpMode = BlueprintMode.SelectSecond;
                 break;
+            case BlueprintMode.Paste:
+                PasteHere(tx, ty);
+                break;
+        }
+    }
+
+    /// <summary>Called when the left button comes up: finishes a drag selection.</summary>
+    private void BlueprintRelease()
+    {
+        if (!CanAct) return;
+        var (tx, ty) = MouseTile();
+        switch (_bpMode)
+        {
             case BlueprintMode.SelectSecond:
             {
                 Blueprint bp = Blueprints.Capture(_world, _client.Slot, _bpCorner.X, _bpCorner.Y, tx, ty, BpNames, "blueprint");
@@ -100,9 +113,6 @@ public partial class Main
                 Flash("Copied " + bp.Pieces.Count + " buildings. Click to paste, R turns it, Q stops. Ctrl+S saves.");
                 break;
             }
-            case BlueprintMode.Paste:
-                PasteHere(tx, ty);
-                break;
         }
     }
 

@@ -310,6 +310,7 @@ public partial class Main : Node2D
         _demoSent = false;
         _scene = Scene.None;
         _mapMode = false;
+        _followHold = false;
         _ffTarget = 0;
         _sceneNote = "";
         _bpMode = BlueprintMode.None;
@@ -405,12 +406,14 @@ public partial class Main : Node2D
 
     // false: the camera follows your avatar and WASD walks it. true (M, or a middle drag): the camera is free and WASD pans it.
     private bool _mapMode;
+    private bool _followHold;   // follow mode, but the camera waits where it is until the avatar first moves
 
     private static bool CtrlHeld() => Input.IsKeyPressed(Key.Ctrl) || Input.IsKeyPressed(Key.Meta);
 
     private void ToggleMapMode()
     {
         _mapMode = !_mapMode;
+        _followHold = false;
         Flash(_mapMode ? "Map mode: WASD moves the camera, arrows still walk your avatar. M returns to your avatar." : "Following your avatar: WASD walks it. M for map mode.");
     }
 
@@ -418,6 +421,7 @@ public partial class Main : Node2D
     {
         if (!_mapMode)
         {
+            if (_followHold) { if (_sentDx != 0 || _sentDy != 0) _followHold = false; else return; }   // scenes: stay on the layout until you first walk
             if (_world != null && _client != null && _client.IsJoined && _client.Slot >= 0)
             {
                 int me = _client.Slot;
@@ -546,7 +550,7 @@ public partial class Main : Node2D
             else if (mb.ButtonIndex == MouseButton.WheelDown && mb.Pressed) Zoom(1f / 1.1f);
             else if (mb.ButtonIndex == MouseButton.Left)
             {
-                if (_bpMode != BlueprintMode.None) { if (mb.Pressed) BlueprintClick(); }
+                if (_bpMode != BlueprintMode.None) { if (mb.Pressed) BlueprintClick(); else BlueprintRelease(); }
                 else if (mb.Pressed) { _lastDragX = int.MinValue; ActAtMouse(); }
                 else _lastDragX = int.MinValue;
             }
