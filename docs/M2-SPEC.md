@@ -45,3 +45,8 @@ Status: draft for sign-off, 2026-12-17. Replaces `docs/M2-NOTES.md` once agreed.
 ## Out of M2 (M3 and later)
 
 Police, farmers and rival gangs; land and more districts; oils, drinks and breeding; research with timers; shared team unlocks.
+
+## Progress
+
+- [x] Step 1: belt cost (belt 50c, splitter 200c). Economy timeline unchanged (first operating profit 6:40, about $136 a day). Tests that join players now give them cash. Golden replay re-recorded. Commit 2a21c39.
+- [x] Step 2: unlock system. `unlocks` table in `data/content.json` (`gummy_line`, $150), per-account unlock masks in the economy state (hash and save), `Unlock` command (9), gating in `CanPlace`/`DoPlace` and `ConfigureMachine`, loader rules (unknown names, a building's starting recipe may not need more than the building), format, replay and protocol versions 7. The server allow-list now covers `Unlock`, and a test walks every `CommandType` through a real client. Client: locked buildings are greyed with their price, picking one says what it needs, U buys, C skips locked recipes; the test scenes buy the unlock first. Mutation checks: removing the gate fails 3 tests, dropping ownership from hash and save fails 2 (the session-level soaks cannot see it until a bot buys an unlock: step 7).

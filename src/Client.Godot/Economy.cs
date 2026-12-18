@@ -20,6 +20,8 @@ public partial class Main
         public string Name = "";
         public ushort Type;                // building id, or 0 for the eraser
         public int Cost;
+        public byte Unlock;                // the unlock this building needs, 0 = none
+        public string BaseText = "";      // button text when the building is open to the player
         public bool Erase => Type == 0;
     }
 
@@ -73,7 +75,7 @@ public partial class Main
         }
         order.Sort((a, b) => a.Rank != b.Rank ? a.Rank.CompareTo(b.Rank) : a.Id.CompareTo(b.Id));
         foreach (var (_, id) in order)
-            _palette.Add(new PaletteEntry { Name = Pretty(_content.BuildingNames[id]), Type = (ushort)id, Cost = _content.Buildings[id].Cost });
+            _palette.Add(new PaletteEntry { Name = Pretty(_content.BuildingNames[id]), Type = (ushort)id, Cost = _content.Buildings[id].Cost, Unlock = _content.Buildings[id].Unlock });
         _palette.Add(new PaletteEntry { Name = "Erase", Type = 0, Cost = 0 });
         _toolIndex = 0;
     }
@@ -123,6 +125,7 @@ public partial class Main
                 FocusMode = Control.FocusModeEnum.None,        // so Space and Enter never press a button by accident
                 CustomMinimumSize = new Vector2(88, 44),
             };
+            t.BaseText = text;
             b.Pressed += () => SelectTool(index);
             flow.AddChild(b);
             _toolButtons.Add(b);
@@ -146,8 +149,64 @@ public partial class Main
     private void SelectTool(int index)
     {
         if (index < 0 || index >= _palette.Count) return;
+        if (IsLocked(_palette[index]))
+        {
+            // a locked building cannot be picked: say what it needs, and remember it so U buys it
+            _pendingUnlock = _palette[index].Unlock;
+            Flash(UnlockOffer(_pendingUnlock));
+            if (_toolIndex < _toolButtons.Count) _toolButtons[_toolIndex].ButtonPressed = true;   // put the highlight back where it was
+            return;
+        }
         _toolIndex = index;
         if (index < _toolButtons.Count) _toolButtons[index].ButtonPressed = true;
+    }
+
+    // ---- unlocks (M2 spec step 2) ----------------------------------------------------------------------------
+
+    private int _pendingUnlock;   // the unlock the player last looked at, which U buys
+
+    private bool IsLocked(PaletteEntry e) => e.Unlock != 0 && _world != null && _client != null && _client.IsJoined && !_world.IsUnlocked(_client.Slot, e.Unlock);
+
+    private string UnlockTitle(int id) => id > 0 && id < _content.UnlockTitles.Length ? _content.UnlockTitles[id] : "this";
+
+    private string UnlockOffer(int id)
+    {
+        if (_world == null || !_world.TryGetUnlock(id, out var u)) return "";
+        return "Locked: " + UnlockTitle(id) + " costs " + Money(u.Cost) + ". Press U to buy it.";
+    }
+
+    /// <summary>U: buy the unlock you last tried to use, or the first one you do not have yet.</summary>
+    private void BuyUnlock()
+    {
+        if (!CanAct || !_client.IsJoined) { Flash("Not connected to a game yet."); return; }
+        int id = _pendingUnlock;
+        if (id == 0 || _world.IsUnlocked(_client.Slot, id))
+        {
+            id = 0;
+            for (int i = 1; i <= _world.UnlockCount; i++) if (!_world.IsUnlocked(_client.Slot, i)) { id = i; break; }
+        }
+        if (id == 0) { Flash("You own every unlock."); return; }
+        _world.TryGetUnlock(id, out var u);
+        long have = _world.Balance(_client.Slot);
+        if (have < u.Cost) { Flash(UnlockTitle(id) + " costs " + Money(u.Cost) + " and you have " + Money(have) + "."); return; }
+        _client.Submit(CommandType.Unlock, id);
+        _pendingUnlock = 0;
+        Flash("Buying " + UnlockTitle(id) + " for " + Money(u.Cost) + ". Cash drops when the server confirms.");
+    }
+
+    // Greys out and relabels what the player has not unlocked yet. Runs every frame; only touches a button when it changes.
+    private void RefreshLocks()
+    {
+        for (int i = 0; i < _palette.Count && i < _toolButtons.Count; i++)
+        {
+            PaletteEntry e = _palette[i];
+            if (e.Unlock == 0) continue;
+            bool locked = IsLocked(e);
+            string text = locked ? e.BaseText.Substring(0, e.BaseText.LastIndexOf('\n') + 1) + "LOCKED  " + (_world.TryGetUnlock(e.Unlock, out var u) ? Money(u.Cost) : "") : e.BaseText;
+            if (_toolButtons[i].Text != text) _toolButtons[i].Text = text;
+            Color tint = locked ? new Color(0.55f, 0.55f, 0.6f) : Colors.White;
+            if (_toolButtons[i].Modulate != tint) _toolButtons[i].Modulate = tint;
+        }
     }
 
     private void ShowEconomyUi(bool playing)
@@ -181,6 +240,7 @@ public partial class Main
         switch (k)
         {
             case Key.X: SelectTool(_palette.Count - 1); return true;
+            case Key.U: BuyUnlock(); return true;
             case Key.O: _showWater = !_showWater; return true;
             case Key.M:
                 _showMarket = !_showMarket;
@@ -251,7 +311,16 @@ public partial class Main
         for (int r = 1; r < _content.Recipes.Length; r++)
             if (_content.Recipes[r].Machine == type) ids.Add(r);
         if (ids.Count < 2) return;
-        int next = ids[(ids.IndexOf(_world.MachineRecipe(e)) + 1) % ids.Count];
+        var open = ids.FindAll(r => _world.IsUnlocked(_client.Slot, _content.Recipes[r].Unlock));
+        if (open.Count < ids.Count)
+        {
+            int locked = _content.Recipes[ids.Find(r => !open.Contains(r))].Unlock;
+            _pendingUnlock = locked;
+            if (open.Count < 2) { Flash("The other recipe is locked. " + UnlockOffer(locked)); return; }
+        }
+        ids = open;
+        int cur = ids.IndexOf(_world.MachineRecipe(e));
+        int next = ids[(cur + 1) % ids.Count];
         EntityId id = _world.Entities.IdOf(e);
         _client.Submit(CommandType.ConfigureMachine, id.Index, id.Generation, next);
     }
@@ -280,6 +349,7 @@ public partial class Main
     private void UpdateEconomyUi(World world)
     {
         RefreshWet(world);
+        RefreshLocks();
         if (_hover != null) _hover.Text = HoverText(world);
         if (_hint != null)
         {
@@ -568,7 +638,7 @@ public partial class Main
         world.TryGetDef(tool.Type, out var gdef);
         int rot = gdef.Rotatable ? _rot : 0;
         World.Footprint(gdef, rot, out int gw, out int gh);
-        bool fits = world.CanPlace(tool.Type, mx, my, rot);
+        bool fits = _client.IsJoined ? world.CanPlace(_client.Slot, tool.Type, mx, my, rot) : world.CanPlace(tool.Type, mx, my, rot);
         bool afford = !_client.IsJoined || world.Balance(_client.Slot) >= gdef.Cost;
 
         bool reach = gdef.Kind == BuildingKind.Well || gdef.Kind == BuildingKind.Sprinkler || gdef.Kind == BuildingKind.Harvester || gdef.Kind == BuildingKind.Planter;
