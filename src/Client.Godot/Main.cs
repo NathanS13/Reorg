@@ -497,7 +497,7 @@ public partial class Main : Node2D
         }
         sb.Append($"emitted {world.TotalEmitted}   on belts {world.CountItems()}   delivered {delivered}   dropped cmds {world.DroppedCommands}   machines: working {working} starved {starved} blocked {blocked}\n");
         sb.Append($"tool: {(CurrentTool != null ? CurrentTool.Name : "-")}  rot: {_rot}{(_paused ? "   (paused)" : "")}\n");
-        sb.Append("[1-0 pick a building  X erase  R rotate ghost  T rotate under cursor  C change recipe  Q stop pasting or put the tool away  (tap a tool key twice to turn it off)  F plant  G harvest  H sell what you carry  U buy an unlock  Ctrl+C copy  Ctrl+V paste  Ctrl+S save  Ctrl+O load  O water  K market and unlocks  WASD or arrows walk  M map mode  Esc menu]\n");
+        sb.Append("[1-0 pick a building  X erase  R rotate ghost  T rotate under cursor  C change recipe  Q stop pasting or put the tool away  (a tool's key toggles it on and off)  F plant  G harvest  H sell what you carry  U buy an unlock  Ctrl+C copy  Ctrl+V paste  Ctrl+S save  Ctrl+O load  O water  K market and unlocks  WASD or arrows walk  M map mode  Esc menu]\n");
         sb.Append("[left click/drag place  right click remove  middle drag pans  in map mode WASD pans  wheel zoom" + (_mode == Mode.Offline ? "  space pause" : "") + "]");
         _hud.Text = sb.ToString();
         UpdateEconomyUi(world);

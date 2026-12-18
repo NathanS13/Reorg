@@ -151,7 +151,7 @@ public partial class Main
     private void SelectTool(int index)
     {
         if (index < 0 || index >= _palette.Count) return;
-        if (index == _toolIndex && !IsLocked(_palette[index])) { DeselectTool(); return; }   // a second tap turns the tool off
+        if (index == _toolIndex && !IsLocked(_palette[index])) { DeselectTool(); return; }   // one press of the active tool's key toggles it off
         if (IsLocked(_palette[index]))
         {
             // a locked building cannot be picked: say what it needs, and remember it so U buys it
@@ -169,7 +169,7 @@ public partial class Main
     {
         if (_toolIndex >= 0 && _toolIndex < _toolButtons.Count) _toolButtons[_toolIndex].ButtonPressed = false;
         _toolIndex = -1;
-        Flash("Tool off: left click does nothing. Press its key again, or any number, to pick a tool.");
+        Flash("Tool off: left click does nothing. Press its key again to turn it back on.");
     }
 
     // ---- unlocks (M2 spec step 2) ----------------------------------------------------------------------------
