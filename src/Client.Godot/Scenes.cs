@@ -308,6 +308,9 @@ public partial class Main
 
     private long _sceneLogTick;
 
+    /// <summary>True while a test scene is still building itself or fast-forwarding to ripe crops.</summary>
+    private bool SceneSettling => _scene != Scene.None && (_sceneStage < 3 || _ffTarget != 0);
+
     // for the console log: what each dealer and front has taken so far
     private string SceneDetail(World w)
     {

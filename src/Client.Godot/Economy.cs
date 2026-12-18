@@ -102,6 +102,7 @@ public partial class Main
 
         _hover = StyledLabel();
         _hint = StyledLabel();
+        _hover.AutowrapMode = _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _hint.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.6f));
         column.AddChild(_hover);
         column.AddChild(_hint);

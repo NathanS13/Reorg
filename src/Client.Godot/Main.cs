@@ -71,7 +71,7 @@ public partial class Main : Node2D
 
         var layer = new CanvasLayer();
         AddChild(layer);
-        _hud = new Label { Position = new Vector2(10, 8) };
+        _hud = new Label { Position = new Vector2(10, 8), AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _hud.AddThemeColorOverride("font_color", Colors.White);
         _hud.AddThemeColorOverride("font_outline_color", Colors.Black);
         _hud.AddThemeConstantOverride("outline_size", 4);
@@ -368,6 +368,7 @@ public partial class Main : Node2D
         // (the economy panels are updated at the end of UpdateHud)
 
         Pan(delta);
+        _hud.CustomMinimumSize = new Vector2(Math.Max(200, GetViewportRect().Size.X - 24), 0);   // so long lines wrap instead of running off the screen
         bool running = !(_paused && _mode == Mode.Offline);
         double simDelta = _mode == Mode.Offline ? delta * _speed : delta;   // the speed cheat only applies to a one-player game
 
@@ -445,6 +446,7 @@ public partial class Main : Node2D
     // The avatar keeps moving in the last direction it was given, so only changes are sent.
     private void SendAvatarDirection()
     {
+        if (SceneSettling) return;   // a scene builds itself and fast-forwards first: a key held through that would walk you off the map
         bool wasd = !_mapMode && !CtrlHeld();   // Ctrl+S and friends must not walk you
         int dx = (Input.IsKeyPressed(Key.Right) || (wasd && Input.IsKeyPressed(Key.D)) ? 1 : 0) - (Input.IsKeyPressed(Key.Left) || (wasd && Input.IsKeyPressed(Key.A)) ? 1 : 0);
         int dy = (Input.IsKeyPressed(Key.Down) || (wasd && Input.IsKeyPressed(Key.S)) ? 1 : 0) - (Input.IsKeyPressed(Key.Up) || (wasd && Input.IsKeyPressed(Key.W)) ? 1 : 0);
