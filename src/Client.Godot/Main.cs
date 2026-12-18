@@ -20,8 +20,8 @@ namespace Reorg.Client;
 /// Controls: the build menu along the bottom (keys 1 to 0 pick the first ten buildings, X the eraser). R rotates the ghost. T rotates the
 /// building under the cursor. C changes the recipe of the machine under the cursor. Left click or drag places. Right click removes.
 /// F plants, G harvests and H sells what you carry (all three act on the tile under the cursor and need your avatar within 3 tiles).
-/// O shows what the sprinklers water, M shows or hides the market panel. Middle drag or WASD pans. Mouse wheel zooms. Arrow keys move
-/// your avatar. Space pauses (offline only). Esc returns to the menu.
+/// O shows what the sprinklers water, K shows or hides the market and unlocks panel. WASD or the arrow keys walk your avatar and the camera follows it.
+/// M switches to map mode: the camera is free and WASD pans it (arrows still walk). Middle drag pans too and also enters map mode. Mouse wheel zooms. Space pauses (offline only). Esc returns to the menu.
 /// Command line (after --): --offline, --host [port], --join host:port skip the menu; --demo adds the M0 demo factory to an offline game.
 /// </summary>
 public partial class Main : Node2D
@@ -309,6 +309,7 @@ public partial class Main : Node2D
         _demo.Clear();
         _demoSent = false;
         _scene = Scene.None;
+        _mapMode = false;
         _ffTarget = 0;
         _sceneNote = "";
         _bpMode = BlueprintMode.None;
@@ -402,8 +403,29 @@ public partial class Main : Node2D
         QueueRedraw();
     }
 
+    // false: the camera follows your avatar and WASD walks it. true (M, or a middle drag): the camera is free and WASD pans it.
+    private bool _mapMode;
+
+    private static bool CtrlHeld() => Input.IsKeyPressed(Key.Ctrl) || Input.IsKeyPressed(Key.Meta);
+
+    private void ToggleMapMode()
+    {
+        _mapMode = !_mapMode;
+        Flash(_mapMode ? "Map mode: WASD moves the camera, arrows still walk your avatar. M returns to your avatar." : "Following your avatar: WASD walks it. M for map mode.");
+    }
+
     private void Pan(double delta)
     {
+        if (!_mapMode)
+        {
+            if (_world != null && _client != null && _client.IsJoined && _client.Slot >= 0)
+            {
+                int me = _client.Slot;
+                var target = new Vector2(_world.Avatars.X[me].Raw / 65536f * Tile, _world.Avatars.Y[me].Raw / 65536f * Tile);
+                _cam.Position = _cam.Position.Lerp(target, 1f - Mathf.Exp(-10f * (float)delta));
+            }
+            return;
+        }
         Vector2 d = Vector2.Zero;
         if (Input.IsKeyPressed(Key.W)) d.Y -= 1;
         if (Input.IsKeyPressed(Key.S)) d.Y += 1;
@@ -415,8 +437,9 @@ public partial class Main : Node2D
     // The avatar keeps moving in the last direction it was given, so only changes are sent.
     private void SendAvatarDirection()
     {
-        int dx = (Input.IsKeyPressed(Key.Right) ? 1 : 0) - (Input.IsKeyPressed(Key.Left) ? 1 : 0);
-        int dy = (Input.IsKeyPressed(Key.Down) ? 1 : 0) - (Input.IsKeyPressed(Key.Up) ? 1 : 0);
+        bool wasd = !_mapMode && !CtrlHeld();   // Ctrl+S and friends must not walk you
+        int dx = (Input.IsKeyPressed(Key.Right) || (wasd && Input.IsKeyPressed(Key.D)) ? 1 : 0) - (Input.IsKeyPressed(Key.Left) || (wasd && Input.IsKeyPressed(Key.A)) ? 1 : 0);
+        int dy = (Input.IsKeyPressed(Key.Down) || (wasd && Input.IsKeyPressed(Key.S)) ? 1 : 0) - (Input.IsKeyPressed(Key.Up) || (wasd && Input.IsKeyPressed(Key.W)) ? 1 : 0);
         if (dx == _sentDx && dy == _sentDy) return;
         if (_client.Submit(CommandType.MoveAvatar, dx, dy)) { _sentDx = dx; _sentDy = dy; }
     }
@@ -474,8 +497,8 @@ public partial class Main : Node2D
         }
         sb.Append($"emitted {world.TotalEmitted}   on belts {world.CountItems()}   delivered {delivered}   dropped cmds {world.DroppedCommands}   machines: working {working} starved {starved} blocked {blocked}\n");
         sb.Append($"tool: {(CurrentTool != null ? CurrentTool.Name : "-")}  rot: {_rot}{(_paused ? "   (paused)" : "")}\n");
-        sb.Append("[1-0 pick a building  X erase  R rotate ghost  T rotate under cursor  C change recipe  F plant  G harvest  H sell what you carry  U buy an unlock  Ctrl+C copy  Ctrl+V paste  Ctrl+S save  Ctrl+O load  O water  M market  arrows move avatar  Esc menu]\n");
-        sb.Append("[left click/drag place  right click remove  middle drag or WASD pan  wheel zoom" + (_mode == Mode.Offline ? "  space pause" : "") + "]");
+        sb.Append("[1-0 pick a building  X erase  R rotate ghost  T rotate under cursor  C change recipe  F plant  G harvest  H sell what you carry  U buy an unlock  Ctrl+C copy  Ctrl+V paste  Ctrl+S save  Ctrl+O load  O water  K market and unlocks  WASD or arrows walk  M map mode  Esc menu]\n");
+        sb.Append("[left click/drag place  right click remove  middle drag pans  in map mode WASD pans  wheel zoom" + (_mode == Mode.Offline ? "  space pause" : "") + "]");
         _hud.Text = sb.ToString();
         UpdateEconomyUi(world);
     }
@@ -535,7 +558,7 @@ public partial class Main : Node2D
         }
         else if (@event is InputEventMouseMotion mm)
         {
-            if (mm.ButtonMask.HasFlag(MouseButtonMask.Middle)) _cam.Position -= mm.Relative / _cam.Zoom;
+            if (mm.ButtonMask.HasFlag(MouseButtonMask.Middle)) { _mapMode = true; _cam.Position -= mm.Relative / _cam.Zoom; }
             else if (mm.ButtonMask.HasFlag(MouseButtonMask.Left)) ActAtMouse();
         }
     }

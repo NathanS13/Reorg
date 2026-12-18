@@ -243,7 +243,8 @@ public partial class Main
             case Key.X: SelectTool(_palette.Count - 1); return true;
             case Key.U: BuyUnlock(); return true;
             case Key.O: _showWater = !_showWater; return true;
-            case Key.M:
+            case Key.M: ToggleMapMode(); return true;
+            case Key.K:
                 _showMarket = !_showMarket;
                 if (_marketPanel != null) _marketPanel.Visible = _showMarket;
                 return true;
@@ -365,7 +366,7 @@ public partial class Main
 
     private string MarketText(World w)
     {
-        var sb = new StringBuilder("MARKET AND UNLOCKS   (M hides)\n");
+        var sb = new StringBuilder("MARKET AND UNLOCKS   (K hides)\n");
         bool any = false;
         for (int item = 1; item < _content.ItemNames.Length; item++)
         {

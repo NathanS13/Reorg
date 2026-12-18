@@ -17,7 +17,7 @@ namespace Reorg.Client;
 //                player would reach by waiting.
 //
 // M2 scenes (each prints what to try in the hint line at the bottom for the first minute and a half)
-//   Progression: $700, a flower line, nothing unlocked. Pick a locked building, press U, open the M panel for the unlock list.
+//   Progression: $700, a flower line, nothing unlocked. Pick a locked building, press U, open the K panel for the unlock list.
 //   Blueprints:  $4,000, gummy line unlocked, a flower line and a gummy line built, empty ground to the right. Copy and paste.
 //   Fronts:      $3,000, gummy line unlocked, three lines side by side: flower to a dealer, flower to a front, gummies to a front.
 //   Extras:      $4,000, every unlock bought, a pre-roll line and a wax line. Crops nearly ripe in the last three.
@@ -78,7 +78,7 @@ public partial class Main
                 {
                     Cash = 70_000, FastForward = true,
                     Probes = new[] { (23, 25) },
-                    Note = "PROGRESSION: nothing is unlocked. Pick a greyed building (it says what it costs), press U to buy, and M lists all three unlocks. Gummy $150, Pre-roll $100, Extracts $300 (needs gummy). The flower line pays for them.",
+                    Note = "PROGRESSION: nothing is unlocked. Pick a greyed building (it says what it costs), press U to buy, and K lists all three unlocks. Gummy $150, Pre-roll $100, Extracts $300 (needs gummy). The flower line pays for them.",
                     Ready = "Crops are nearly ripe. Wait for the flower line to sell, then buy unlocks with U.",
                     Camera = new Vector2(18 * Tile, 26 * Tile),
                 };
@@ -99,7 +99,7 @@ public partial class Main
                     Unlocks = new[] { "gummy_line" },
                     Probes = new[] { (23, 15), (23, 25), (27, 35), (GummyPackagerX, GummyPackagerY) },
                     GummyPackagers = new[] { (GummyPackagerX, GummyPackagerY) },
-                    Note = "FRONTS: top line sells bags to a dealer, the middle to a front (1.5x price, 3 bags an hour, label shows used/capacity), the bottom sells gummy packs to a front (6 an hour). Press M to watch the shared price fall.",
+                    Note = "FRONTS: top line sells bags to a dealer, the middle to a front (1.5x price, 3 bags an hour, label shows used/capacity), the bottom sells gummy packs to a front (6 an hour). Press K to watch the shared price fall.",
                     Ready = "Crops are nearly ripe. Watch the three ends: the fronts show used/capacity and refuse more until the next hour.",
                     Camera = new Vector2(20 * Tile, 26 * Tile),
                 };
@@ -109,7 +109,7 @@ public partial class Main
                     Cash = 400_000, FastForward = true,
                     Unlocks = new[] { "gummy_line", "roll_line", "extracts" },
                     Probes = new[] { (23, 15), (25, 25) },
-                    Note = "EXTRAS: top line makes pre-rolls (roller + paper supplier), bottom line makes wax then jars (grinder, extractor + solvent supplier, jarrer). Each ends in its own dealer; M shows their prices.",
+                    Note = "EXTRAS: top line makes pre-rolls (roller + paper supplier), bottom line makes wax then jars (grinder, extractor + solvent supplier, jarrer). Each ends in its own dealer; K shows their prices.",
                     Ready = "Crops are nearly ripe. Pre-rolls sell at the top dealer, wax jars at the bottom one.",
                     Camera = new Vector2(18 * Tile, 21 * Tile),
                 };
@@ -132,6 +132,7 @@ public partial class Main
         _sceneStage = 0;
         _ffTarget = 0;
         _sceneNote = "";
+        _mapMode = true;   // look at the scene first; M goes back to your avatar
         _cam.Position = spec.Camera;
         _cam.Zoom = new Vector2(0.6f, 0.6f);
     }
