@@ -28,6 +28,7 @@ public sealed class LockstepClient : IDisposable
     private readonly IConnection _conn;
     private readonly BuildingDef[] _defs;
     private readonly RecipeDef[]? _recipes;
+    private readonly UnlockDef[]? _unlocks;
     private readonly Dictionary<uint, Command[]> _batches = new();
     private readonly List<byte[]> _chunks = new();
     private int _chunkCount;
@@ -54,11 +55,12 @@ public sealed class LockstepClient : IDisposable
     /// <summary>Every hash this client reported, in order. Tests and the soak tool compare these across clients.</summary>
     public readonly List<ReplayHash> HashLog = new();
 
-    public LockstepClient(IConnection connection, BuildingDef[] defs, RecipeDef[]? recipes, ulong contentHash, string name)
+    public LockstepClient(IConnection connection, BuildingDef[] defs, RecipeDef[]? recipes, ulong contentHash, string name, UnlockDef[]? unlocks = null)
     {
         _conn = connection;
         _defs = defs;
         _recipes = recipes;
+        _unlocks = unlocks;
         _conn.Send(new HelloMsg { ContentHash = contentHash, Name = name }.Encode());
     }
 
@@ -150,7 +152,7 @@ public sealed class LockstepClient : IDisposable
 
         // The bytes come from the network: whatever goes wrong while reading them is a bad snapshot, never a crash.
         Reorg.Sim.World world;
-        try { world = Reorg.Sim.World.ReadSnapshot(SnapshotCodec.Decompress(compressed), _defs, _recipes); }
+        try { world = Reorg.Sim.World.ReadSnapshot(SnapshotCodec.Decompress(compressed), _defs, _recipes, _unlocks); }
         catch (Exception e) when (e is not InvalidDataException) { throw new InvalidDataException("bad snapshot: " + e.Message, e); }
         if (world.Tick != _snapshotTick) throw new InvalidDataException("snapshot tick does not match its header");
         World = world;

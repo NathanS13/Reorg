@@ -38,7 +38,7 @@ internal static class NetKit
         var o = new ServerOptions
         {
             ChunksX = 2, ChunksY = 2, Seed = 4321,
-            Defs = Content.Buildings, Recipes = Content.Recipes, ContentHash = Content.Hash,
+            Defs = Content.Buildings, Recipes = Content.Recipes, Unlocks = Content.Unlocks, ContentHash = Content.Hash,
         };
         tweak?.Invoke(o);
         return o;

@@ -22,7 +22,7 @@ public class TcpSessionTests
         void Connect(string name, ulong botSeed)
         {
             var conn = TcpConnection.Connect("127.0.0.1", listener.Port);
-            clients.Add((name, new LockstepClient(conn, opts.Defs, opts.Recipes, opts.ContentHash, name), NetKit.Bot(botSeed)));
+            clients.Add((name, new LockstepClient(conn, opts.Defs, opts.Recipes, opts.ContentHash, name, opts.Unlocks), NetKit.Bot(botSeed)));
         }
         Connect("a", 100);
         Connect("b", 101);
@@ -66,7 +66,7 @@ public class TcpSessionTests
         var listener = new TcpListenerTransport(0, loopbackOnly: true);
         using var server = new LockstepServer(opts);
         server.AddListener(listener);
-        using var client = new LockstepClient(TcpConnection.Connect("127.0.0.1", listener.Port), opts.Defs, opts.Recipes, 1, "wrong");
+        using var client = new LockstepClient(TcpConnection.Connect("127.0.0.1", listener.Port), opts.Defs, opts.Recipes, 1, "wrong", opts.Unlocks);
 
         var sw = Stopwatch.StartNew();
         while (client.Phase != ClientPhase.Rejected && sw.Elapsed.TotalSeconds < 20)

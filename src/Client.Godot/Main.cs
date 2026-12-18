@@ -205,7 +205,7 @@ public partial class Main : Node2D
         return new ServerOptions
         {
             ChunksX = 2, ChunksY = 2, Seed = 2024,
-            Defs = _content.Buildings, Recipes = _content.Recipes, ContentHash = _content.Hash,
+            Defs = _content.Buildings, Recipes = _content.Recipes, Unlocks = _content.Unlocks, ContentHash = _content.Hash,
             InputDelay = inputDelay, StartingCash = _sceneCashNext ? SceneCash : _content.StartingCash,
             ReplayStream = new FileStream(replayPath, FileMode.Create, System.IO.FileAccess.Write, FileShare.Read),
             Log = text => GD.Print("server: " + text),
@@ -232,7 +232,7 @@ public partial class Main : Node2D
             if (mode == Mode.Host) _server.AddListener(new TcpListenerTransport(port));
             var local = new MemoryListener();
             _server.AddListener(local);
-            _client = new LockstepClient(local.Connect(), _content.Buildings, _content.Recipes, _content.Hash, "host");
+            _client = new LockstepClient(local.Connect(), _content.Buildings, _content.Recipes, _content.Hash, "host", _content.Unlocks);
             _mode = mode;
             if (mode == Mode.Offline && _wantDemo) BuildDemoFactory();
             BeginPlaying();
@@ -257,7 +257,7 @@ public partial class Main : Node2D
         try
         {
             IConnection connection = TcpConnection.Connect(host, port, 4000);
-            _client = new LockstepClient(connection, _content.Buildings, _content.Recipes, _content.Hash, System.Environment.UserName);
+            _client = new LockstepClient(connection, _content.Buildings, _content.Recipes, _content.Hash, System.Environment.UserName, _content.Unlocks);
             _mode = Mode.Join;
             BeginPlaying();
         }

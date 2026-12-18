@@ -13,6 +13,7 @@ public sealed class ServerOptions
     public ulong Seed = 1;
     public BuildingDef[] Defs = Array.Empty<BuildingDef>();
     public RecipeDef[]? Recipes;
+    public UnlockDef[]? Unlocks;
     public ulong ContentHash;
 
     public int TickRate = 60;
@@ -85,7 +86,7 @@ public sealed class LockstepServer : IDisposable
         if (options.HashInterval <= 0 || options.TickRate <= 0) throw new ArgumentException("hash interval and tick rate must be positive");
         _o = options;
         _slots = new ClientState?[Math.Min(Math.Max(options.MaxPlayers, 1), Avatars.MaxPlayers)];
-        World = new World(options.ChunksX, options.ChunksY, options.Seed, options.Defs, options.Recipes);
+        World = new World(options.ChunksX, options.ChunksY, options.Seed, options.Defs, options.Recipes, options.Unlocks);
 
         // Batches for the first D ticks are empty: nobody can have asked for anything yet.
         for (uint t = 0; t < (uint)options.InputDelay; t++) _pending[t] = Array.Empty<Command>();
@@ -179,7 +180,7 @@ public sealed class LockstepServer : IDisposable
     {
         if (!cl.Live || Halted) return;
         // Clients may only send player commands. Joins and leaves are server-issued, so they stay inside the ordered stream.
-        bool allowed = m.CommandType >= CommandType.PlaceBuilding && m.CommandType <= CommandType.Deposit;
+        bool allowed = m.CommandType >= CommandType.PlaceBuilding && m.CommandType <= CommandType.Unlock;
         if (!allowed || _incoming.Count >= Protocol.MaxCommandsPerBatch) { RejectedSubmits++; return; }
         _incoming.Add(new Command(0, (byte)cl.Slot, ++cl.NextSeq, m.CommandType, m.P0, m.P1, m.P2, m.P3));
     }

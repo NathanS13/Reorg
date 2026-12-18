@@ -25,3 +25,4 @@ Until it exists the golden tests pass without checking anything.
 A version bump makes the old file unreadable on purpose ("unsupported replay version"), so the golden tests fail until it is recorded again.
 After recording, CI replays it on Linux and Windows, which is the cross-platform check.
 | M2 step 1 | Belts cost 50 cents a tile and splitters 200 (content change, new content hash FCBD6D23694A918E), same 12-minute session recipe, re-recorded from `exit-review --quick`. No format change | 22F1A9777D081838 |
+| M2 step 2 | Unlock system: format, replay and protocol versions 7 (per-account unlock masks in the economy state), `unlocks` table in the content (content hash 22BAF609CC574357), gummy line gated. Same 12-minute session recipe, re-recorded | BC94B2EF4714E5E7 |

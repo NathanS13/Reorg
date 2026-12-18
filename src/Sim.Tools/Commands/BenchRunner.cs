@@ -58,7 +58,7 @@ internal static class BenchRunner
         defs[fastSource] = new BuildingDef(fastSource, 1, 1, true, BuildingKind.Source, 1);
 
         ushort belt = content.BuildingId("belt"), source = content.BuildingId("source"), sink = content.BuildingId("sink"), processor = content.BuildingId("processor");
-        var world = new World(cfg.ChunksX, cfg.ChunksY, 7, defs, content.Recipes);
+        var world = new World(cfg.ChunksX, cfg.ChunksY, 7, defs, content.Recipes, content.Unlocks);
 
         int perRow = Math.Max(1, (world.Width - 2) / LoopPitch);
         int loopRows = (cfg.Loops + perRow - 1) / perRow;

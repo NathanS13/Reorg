@@ -9,7 +9,7 @@ namespace Reorg.Determinism.Tests;
 public class ReplayTests
 {
     private static ReplayResult Verify(ReplayData replay, out World world, uint? stopAt = null)
-        => ReplayRunner.Run(replay, Helpers.Content.Buildings, Helpers.Content.Recipes, out world, stopAt);
+        => ReplayRunner.Run(replay, Helpers.Content.Buildings, Helpers.Content.Recipes, out world, stopAt, Helpers.Content.Unlocks);
 
     [Fact]
     public void RecordedSessionReplaysToTheSameHashes()

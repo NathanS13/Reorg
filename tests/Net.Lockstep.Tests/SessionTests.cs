@@ -125,7 +125,7 @@ public class SessionTests
         Assert.False(replay.Truncated);
         Assert.Equal(serverTick, replay.EndTick);
 
-        ReplayResult result = ReplayRunner.Run(replay, opts.Defs, opts.Recipes, out World replayed);
+        ReplayResult result = ReplayRunner.Run(replay, opts.Defs, opts.Recipes, out World replayed, unlocks: opts.Unlocks);
         Assert.True(result.Ok);
         Assert.True(result.HashesChecked >= 20, "checked " + result.HashesChecked);
         Assert.True(replayed.ComputeHash().Equals(finalHash));

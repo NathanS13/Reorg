@@ -8,7 +8,7 @@ namespace Reorg.Determinism.Tests;
 /// <summary>Exit criterion 4: save, load, continue gives the same hashes as an uninterrupted run.</summary>
 public class SnapshotTests
 {
-    private static World Load(byte[] data) => World.ReadSnapshot(data, Helpers.Content.Buildings, Helpers.Content.Recipes);
+    private static World Load(byte[] data) => World.ReadSnapshot(data, Helpers.Content.Buildings, Helpers.Content.Recipes, Helpers.Content.Unlocks);
 
     private static World RunTo(List<Command[]> script, int ticks)
     {

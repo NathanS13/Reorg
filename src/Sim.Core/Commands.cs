@@ -14,6 +14,7 @@ public enum CommandType : byte
     PlantSeed = 6,        // P0 = x, P1 = y of one plot cell. The planter pays the seed cost. Needs the avatar within reach.
     Harvest = 7,          // P0 = x, P1 = y of a ripe plot cell. The crop goes onto the avatar's carry stack.
     Deposit = 8,          // P0 = x, P1 = y of a building. Moves the avatar's carried items into it as far as it takes them.
+    Unlock = 9,           // P0 = unlock id. Charges the player's wallet once and opens that unlock's buildings and recipes for the player.
 
     // Server-issued only (Player must be World.ServerPlayer). They keep joins and leaves inside the ordered stream.
     PlayerJoin = 250,     // P0 = slot, P1 = starting cash in cents (granted once per wallet)
@@ -50,6 +51,8 @@ public readonly struct Command
         => new(tick, player, seq, CommandType.PlantSeed, x, y);
     public static Command HarvestCell(uint tick, byte player, uint seq, int x, int y)
         => new(tick, player, seq, CommandType.Harvest, x, y);
+    public static Command UnlockIt(uint tick, byte player, uint seq, int unlock)
+        => new(tick, player, seq, CommandType.Unlock, unlock);
     public static Command DepositCarried(uint tick, byte player, uint seq, int x, int y)
         => new(tick, player, seq, CommandType.Deposit, x, y);
 

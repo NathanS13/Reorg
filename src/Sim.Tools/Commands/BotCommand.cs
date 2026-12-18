@@ -30,7 +30,7 @@ internal static class BotCommand
             _ => throw new ArgException("--kind must be random or farm"),
         };
         Console.WriteLine($"bot '{name}' (seed {seed}) connecting to {host}:{port}");
-        using var client = new LockstepClient(TcpConnection.Connect(host, port), content.Buildings, content.Recipes, content.Hash, name);
+        using var client = new LockstepClient(TcpConnection.Connect(host, port), content.Buildings, content.Recipes, content.Hash, name, content.Unlocks);
         var pacer = new ClientPacer();
 
         using var cancel = new CancellationTokenSource();

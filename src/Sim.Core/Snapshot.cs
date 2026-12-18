@@ -48,7 +48,7 @@ public sealed partial class World
     }
 
     /// <summary>Rebuild a world from a snapshot. Throws <see cref="InvalidDataException"/> for anything that is not a complete, consistent snapshot.</summary>
-    public static World ReadSnapshot(byte[] data, BuildingDef[] defs, RecipeDef[]? recipes = null)
+    public static World ReadSnapshot(byte[] data, BuildingDef[] defs, RecipeDef[]? recipes = null, UnlockDef[]? unlocks = null)
     {
         var r = new CanonReader(data);
         if (r.ReadU32() != SnapshotMagic) throw new InvalidDataException("not a world snapshot");
@@ -58,7 +58,7 @@ public sealed partial class World
         ulong seed = r.ReadU64();
         if (cx <= 0 || cy <= 0 || cx > MaxChunksPerSide || cy > MaxChunksPerSide) throw new InvalidDataException("world size out of range");
 
-        var w = new World(cx, cy, seed, defs, recipes);
+        var w = new World(cx, cy, seed, defs, recipes, unlocks);
         w.Tick = r.ReadU32();
         w.AppliedCommands = r.ReadU32();
         w.DroppedCommands = r.ReadU32();

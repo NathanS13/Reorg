@@ -32,7 +32,7 @@ public class GoldenReplayTests
         Assert.True(Helpers.Content.Hash == replay.Header.ContentHash,
             "golden.replay was recorded with different content: if data/content.json changed on purpose, record it again");
 
-        ReplayResult result = ReplayRunner.Run(replay, Helpers.Content.Buildings, Helpers.Content.Recipes, out _);
+        ReplayResult result = ReplayRunner.Run(replay, Helpers.Content.Buildings, Helpers.Content.Recipes, out _, null, Helpers.Content.Unlocks);
         Assert.True(result.Ok,
             "golden.replay diverges at tick " + result.MismatchTick + " in " + result.MismatchArea
             + ": expected " + result.Expected + ", got " + result.Actual
@@ -49,10 +49,10 @@ public class GoldenReplayTests
 
         // Run to the middle, save, load, and continue: the rest of the recorded hashes must still match.
         uint mid = replay.EndTick / 2;
-        ReplayRunner.Run(replay, Helpers.Content.Buildings, Helpers.Content.Recipes, out World world, mid);
+        ReplayRunner.Run(replay, Helpers.Content.Buildings, Helpers.Content.Recipes, out World world, mid, Helpers.Content.Unlocks);
         Assert.Equal(mid, world.Tick);
 
-        World resumed = World.ReadSnapshot(world.SnapshotBytes(), Helpers.Content.Buildings, Helpers.Content.Recipes);
+        World resumed = World.ReadSnapshot(world.SnapshotBytes(), Helpers.Content.Buildings, Helpers.Content.Recipes, Helpers.Content.Unlocks);
         Assert.Equal(world.ComputeHash(), resumed.ComputeHash());
 
         int next = 0;

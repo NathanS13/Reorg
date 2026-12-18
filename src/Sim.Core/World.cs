@@ -11,7 +11,7 @@ public sealed partial class World
     public const int ChunkSize = 32;
     public const int ChunkTiles = ChunkSize * ChunkSize;
     public const byte ServerPlayer = 255;
-    public const int FormatVersion = 6;
+    public const int FormatVersion = 7;
 
     /// <summary>Avatar speed: 4.5 tiles per second at 60 ticks per second = 0.075 tiles per tick (4915 / 65536).</summary>
     public static readonly Fx AvatarSpeed = Fx.FromRaw(4915);
@@ -32,12 +32,14 @@ public sealed partial class World
     private Command[] _scratch = new Command[64];
     private readonly Fnv1a64Sink _hash = new();
 
-    public World(int chunksX, int chunksY, ulong seed, BuildingDef[] defs, RecipeDef[]? recipes = null)
+    public World(int chunksX, int chunksY, ulong seed, BuildingDef[] defs, RecipeDef[]? recipes = null, UnlockDef[]? unlocks = null)
     {
         if (chunksX <= 0 || chunksY <= 0) throw new ArgumentException("World needs at least one chunk");
         ChunksX = chunksX; ChunksY = chunksY; Width = chunksX * ChunkSize; Height = chunksY * ChunkSize;
         Seed = seed;
         _defs = defs;
+        _unlockDefs = unlocks ?? Array.Empty<UnlockDef>();
+        CheckUnlocks(defs, recipes);
         InitMarkets();
         _recipes = recipes ?? Array.Empty<RecipeDef>();
         _occ = new int[chunksX * chunksY * ChunkTiles];
@@ -174,6 +176,7 @@ public sealed partial class World
             case CommandType.PlantSeed: return DoPlant(c);
             case CommandType.Harvest: return DoHarvest(c);
             case CommandType.Deposit: return DoDeposit(c);
+            case CommandType.Unlock: return DoUnlock(c);
             default: return false;
         }
     }
@@ -190,9 +193,13 @@ public sealed partial class World
         return FootprintFree(x, y, w, h, -1);
     }
 
+    /// <summary>Like <see cref="CanPlace(int,int,int,int)"/>, and the player must also own whatever unlock the building needs.</summary>
+    public bool CanPlace(int player, int typeId, int x, int y, int rot)
+        => CanPlace(typeId, x, y, rot) && TryGetDef(typeId, out var def) && IsUnlocked(player, def.Unlock);
+
     private bool DoPlace(in Command c)
     {
-        if (!CanPlace(c.P0, c.P1, c.P2, c.P3)) return false;
+        if (!CanPlace(c.Player, c.P0, c.P1, c.P2, c.P3)) return false;
         TryGetDef(c.P0, out var def);
         if (!TryCharge(AccountOf(c.Player), def.Cost)) return false; // validated above, so a dropped command never costs money
         int rot = c.P3;

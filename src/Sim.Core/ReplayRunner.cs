@@ -21,12 +21,12 @@ public static class ReplayRunner
     /// Run a replay headless as fast as possible and compare against every recorded hash.
     /// <paramref name="stopAtTick"/> stops after that tick, so a failure can be bisected: run to a tick, inspect the world, run again.
     /// </summary>
-    public static ReplayResult Run(ReplayData replay, BuildingDef[] defs, RecipeDef[]? recipes, out World world, uint? stopAtTick = null)
+    public static ReplayResult Run(ReplayData replay, BuildingDef[] defs, RecipeDef[]? recipes, out World world, uint? stopAtTick = null, UnlockDef[]? unlocks = null)
     {
         ReplayHeader h = replay.Header;
         world = h.Snapshot != null
-            ? World.ReadSnapshot(h.Snapshot, defs, recipes)
-            : new World(h.ChunksX, h.ChunksY, h.Seed, defs, recipes);
+            ? World.ReadSnapshot(h.Snapshot, defs, recipes, unlocks)
+            : new World(h.ChunksX, h.ChunksY, h.Seed, defs, recipes, unlocks);
 
         var result = new ReplayResult { StartTick = world.Tick, Truncated = replay.Truncated, Ok = true };
         int next = 0; // index of the next recorded hash to compare

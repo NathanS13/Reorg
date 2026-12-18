@@ -53,6 +53,8 @@ public partial class Main
         void Put(string name, int x, int y, int rot = 0) =>
             _client.Submit(CommandType.PlaceBuilding, _content.BuildingId(name), x, y, rot);
 
+        _client.Submit(CommandType.Unlock, _content.UnlockId("gummy_line"));   // the gummy line has to be bought before it can be built
+
         // the plot under the avatar
         Put("cannabis_plot", HandX, HandY);
         Put("well", HandX - 2, HandY);

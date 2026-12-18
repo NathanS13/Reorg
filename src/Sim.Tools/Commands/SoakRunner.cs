@@ -61,7 +61,7 @@ internal static class SoakRunner
         var options = new ServerOptions
         {
             ChunksX = cfg.ChunksX, ChunksY = cfg.ChunksY, Seed = cfg.Seed,
-            Defs = content.Buildings, Recipes = content.Recipes, ContentHash = content.Hash,
+            Defs = content.Buildings, Recipes = content.Recipes, Unlocks = content.Unlocks, ContentHash = content.Hash,
             InputDelay = cfg.InputDelay, MaxPlayers = Avatars.MaxPlayers, StartingCash = cfg.StartingCash ?? content.StartingCash,
             ReplayStream = cfg.ReplayStream,
             DiagnosticSink = (name, body) => { desyncName = name; desyncText = body; },

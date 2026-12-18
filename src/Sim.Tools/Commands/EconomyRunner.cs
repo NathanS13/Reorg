@@ -65,7 +65,7 @@ internal static class EconomyRunner
         var options = new ServerOptions
         {
             ChunksX = 2, ChunksY = 2, Seed = cfg.Seed,
-            Defs = content.Buildings, Recipes = content.Recipes, ContentHash = content.Hash,
+            Defs = content.Buildings, Recipes = content.Recipes, Unlocks = content.Unlocks, ContentHash = content.Hash,
             InputDelay = 4, MaxPlayers = Avatars.MaxPlayers, StartingCash = cash,
             Log = _ => { },
         };

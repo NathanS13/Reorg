@@ -143,7 +143,7 @@ internal static class ExitReviewCommand
     // The server's own recording, replayed from scratch, must end on the hash the live session ended on.
     private static void CheckReplay(Check check, ReplayData replay, ContentData content, SoakResult soak, string path, byte[] bytes)
     {
-        ReplayResult r = ReplayRunner.Run(replay, content.Buildings, content.Recipes, out World _);
+        ReplayResult r = ReplayRunner.Run(replay, content.Buildings, content.Recipes, out World _, unlocks: content.Unlocks);
         var problems = new List<string>();
         if (!replay.Complete) problems.Add("the recording has no end marker");
         if (!r.Ok) problems.Add($"a recorded hash did not match at tick {r.MismatchTick} ('{r.MismatchArea}')");
@@ -183,7 +183,7 @@ internal static class ExitReviewCommand
     {
         ReplayHeader h = replay.Header;
         var expected = new Dictionary<uint, WorldHash>();
-        var straight = new World(h.ChunksX, h.ChunksY, h.Seed, content.Buildings, content.Recipes);
+        var straight = new World(h.ChunksX, h.ChunksY, h.Seed, content.Buildings, content.Recipes, content.Unlocks);
         foreach (Command[] batch in replay.Batches)
         {
             straight.Step(batch);
@@ -198,14 +198,14 @@ internal static class ExitReviewCommand
         foreach (uint split in new[] { end / 3 + 7, end * 2 / 3 + 13 })
         {
             if (split >= end) continue;
-            var world = new World(h.ChunksX, h.ChunksY, h.Seed, content.Buildings, content.Recipes);
+            var world = new World(h.ChunksX, h.ChunksY, h.Seed, content.Buildings, content.Recipes, content.Unlocks);
             int i = 0;
             for (; i < replay.Batches.Count && world.Tick < split; i++) world.Step(replay.Batches[i]);
             var (growing, minDemand, wallets) = Glimpse(world, content);
             if (growing == 0) problems.Add($"nothing was growing at the save at tick {split}, so it did not test saving mid-growth");
             if (minDemand < MarketDef.One) anyDepressed = true;
             byte[] saved = world.SnapshotBytes();
-            world = World.ReadSnapshot(saved, content.Buildings, content.Recipes);
+            world = World.ReadSnapshot(saved, content.Buildings, content.Recipes, content.Unlocks);
 
             int compared = 0;
             for (; i < replay.Batches.Count; i++)

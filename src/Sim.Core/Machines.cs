@@ -22,10 +22,12 @@ public readonly struct RecipeDef
     public readonly byte Input1Count;     // 0 = this recipe has no second input
     public readonly byte Input2Item;
     public readonly byte Input2Count;     // 0 = this recipe has no third input
+    public readonly byte Unlock;          // id of the unlock a player needs to select this recipe, 0 = open to everyone
 
     public RecipeDef(ushort id, ushort machine, byte inputItem, byte inputCount, byte outputItem, byte outputCount, ushort ticks,
-                     int qualityShift = 0, byte input1Item = 0, byte input1Count = 0, byte input2Item = 0, byte input2Count = 0)
+                     int qualityShift = 0, byte input1Item = 0, byte input1Count = 0, byte input2Item = 0, byte input2Count = 0, byte unlock = 0)
     {
+        Unlock = unlock;
         Id = id; Machine = machine; InputItem = inputItem; InputCount = inputCount;
         OutputItem = outputItem; OutputCount = outputCount; Ticks = ticks; QualityShift = (sbyte)qualityShift;
         Input1Item = input1Item; Input1Count = input1Count; Input2Item = input2Item; Input2Count = input2Count;
@@ -96,6 +98,7 @@ public sealed partial class World
         TryGetDef(Entities.TypeOf(id.Index), out var def);
         if (def.Kind != BuildingKind.Processor) return false;
         if (!TryGetRecipe(c.P2, out var r) || r.Machine != def.Id) return false;
+        if (!IsUnlocked(c.Player, r.Unlock)) return false;
         int lane = (Entities.GetB(id.Index) >> 16) & 1;
         Entities.SetB(id.Index, r.Id | (lane << 16));
         Entities.SetA(id.Index, 0); // switching recipes empties the buffers (and their grade sums) and cancels work in progress

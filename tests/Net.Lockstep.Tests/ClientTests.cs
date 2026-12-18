@@ -9,7 +9,7 @@ namespace Reorg.Net.Tests;
 public class ClientTests
 {
     private static LockstepClient NewClient(MemoryConnection end, string name = "x")
-        => new(end, NetKit.Content.Buildings, NetKit.Content.Recipes, NetKit.Content.Hash, name);
+        => new(end, NetKit.Content.Buildings, NetKit.Content.Recipes, NetKit.Content.Hash, name, NetKit.Content.Unlocks);
 
     [Fact]
     public void A_client_never_runs_a_tick_whose_batch_has_not_arrived()
@@ -218,7 +218,7 @@ public class HandActionTests
         using var server = new LockstepServer(opts);
         var listener = new MemoryListener();
         server.AddListener(listener);
-        using var client = new LockstepClient(listener.Connect(), NetKit.Content.Buildings, NetKit.Content.Recipes, NetKit.Content.Hash, "hand");
+        using var client = new LockstepClient(listener.Connect(), NetKit.Content.Buildings, NetKit.Content.Recipes, NetKit.Content.Hash, "hand", NetKit.Content.Unlocks);
 
         void Pump(int ticks)
         {
@@ -245,5 +245,81 @@ public class HandActionTests
         Assert.Equal(0, server.RejectedSubmits);
         Assert.Equal(PlantStage.Seed, w.PlantAt(31, 31));
         Assert.True(w.Balance(client.Slot) < before, "planting by hand should cost the seed money");
+    }
+}
+
+public class UnlockOverTheNetworkTests
+{
+    private static (LockstepServer Server, LockstepClient Client, Action<int> Pump) Start()
+    {
+        var opts = NetKit.Options(o => o.StartingCash = 100_000);
+        var server = new LockstepServer(opts);
+        var listener = new MemoryListener();
+        server.AddListener(listener);
+        var client = new LockstepClient(listener.Connect(), NetKit.Content.Buildings, NetKit.Content.Recipes, NetKit.Content.Hash, "buyer", NetKit.Content.Unlocks);
+        void Pump(int ticks)
+        {
+            for (int i = 0; i < ticks; i++)
+            {
+                server.Poll();
+                server.Tick();
+                client.Poll();
+                while (client.TryStep(countStall: false)) { }
+            }
+        }
+        Pump(10);
+        return (server, client, Pump);
+    }
+
+    // Every player command type must get through the server's allow-list. A type added to the enum but not to the list is dropped
+    // silently (it happened with the hand actions in M1), so this walks the whole enum.
+    [Fact]
+    public void Every_command_type_a_player_can_send_is_accepted_by_the_server()
+    {
+        var (server, client, pump) = Start();
+        using (server) using (client)
+        {
+            Assert.True(client.IsJoined);
+            foreach (CommandType type in Enum.GetValues<CommandType>())
+            {
+                if (type == CommandType.None || (byte)type >= 250) continue;
+                Assert.True(client.Submit(type, 1, 1, 1, 1));
+                pump(6);
+                Assert.True(server.RejectedSubmits == 0, "the server refused a client's " + type + " command");
+            }
+
+            // the server-only commands must still be refused
+            Assert.True(client.Submit(CommandType.PlayerJoin, 3, 1_000_000));
+            pump(6);
+            Assert.Equal(1, server.RejectedSubmits);
+        }
+    }
+
+    [Fact]
+    public void A_client_can_buy_an_unlock_and_then_place_what_it_opens()
+    {
+        var (server, client, pump) = Start();
+        using (server) using (client)
+        {
+            World w = client.World!;
+            byte gummy = NetKit.Content.UnlockId("gummy_line");
+            int mixer = NetKit.Content.BuildingId("mixer");
+            long start = w.Balance(client.Slot);
+
+            Assert.True(client.Submit(CommandType.PlaceBuilding, mixer, 5, 5, 0));
+            pump(10);
+            Assert.Equal(-1, w.EntityAt(5, 5));                  // locked: nothing built, nothing charged
+            Assert.Equal(start, w.Balance(client.Slot));
+
+            Assert.True(client.Submit(CommandType.Unlock, gummy));
+            pump(10);
+            Assert.True(w.IsUnlocked(client.Slot, gummy));
+            Assert.Equal(start - NetKit.Content.Unlocks[gummy].Cost, w.Balance(client.Slot));
+
+            Assert.True(client.Submit(CommandType.PlaceBuilding, mixer, 5, 5, 0));
+            pump(10);
+            Assert.True(w.EntityAt(5, 5) >= 0);
+            Assert.Equal(0, server.RejectedSubmits);
+        }
     }
 }

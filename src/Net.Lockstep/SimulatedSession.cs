@@ -49,7 +49,7 @@ public sealed class SimulatedSession : IDisposable
     public SimClient AddClient(string name, IBot? bot = null, ulong? contentHash = null)
     {
         MemoryConnection conn = ConnectRaw();
-        var client = new LockstepClient(conn, _options.Defs, _options.Recipes, contentHash ?? _options.ContentHash, name);
+        var client = new LockstepClient(conn, _options.Defs, _options.Recipes, contentHash ?? _options.ContentHash, name, _options.Unlocks);
         var sim = new SimClient(name, client, conn, bot);
         Clients.Add(sim);
         return sim;

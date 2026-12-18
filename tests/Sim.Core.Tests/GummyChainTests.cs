@@ -20,6 +20,7 @@ public class GummyChainTests
     {
         var w = _c.CreateWorld(1, 1, 11);
         w.Step(new[] { new Command(w.Tick, World.ServerPlayer, ++_seq, CommandType.PlayerJoin, 0, cash) });
+        w.Step(new[] { Command.UnlockIt(w.Tick, 0, ++_seq, _c.UnlockId("gummy_line")) });   // the gummy line has to be bought first
         return w;
     }
 

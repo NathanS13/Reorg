@@ -1,5 +1,8 @@
 {
   "startingCash": 25000,
+  "unlocks": [
+    { "id": "gummy_line", "name": "Gummy line", "cost": 15000 }
+  ],
   "items": [
     { "id": "raw_material" },
     { "id": "product" },
@@ -28,17 +31,17 @@
     { "id": "planter",   "size": [1, 1], "rotatable": false, "kind": "planter",   "radius": 6, "interval": 60, "cost": 3500 },
     { "id": "dryer",     "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "dry_flower",  "cost": 8000 },
     { "id": "trimmer",   "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "trim_flower", "cost": 7000 },
-    { "id": "grinder",   "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "grind_flower", "cost": 5000 },
-    { "id": "mixer",     "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "mix_gummies", "cost": 12000 },
-    { "id": "mold_line", "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "mold_gummies", "cost": 15000 },
+    { "id": "grinder",   "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "grind_flower", "cost": 5000, "unlock": "gummy_line" },
+    { "id": "mixer",     "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "mix_gummies", "cost": 12000, "unlock": "gummy_line" },
+    { "id": "mold_line", "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "mold_gummies", "cost": 15000, "unlock": "gummy_line" },
     { "id": "packager",  "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "bag_flower",  "cost": 6000 },
-    { "id": "sweet_supplier", "size": [1, 1], "rotatable": true, "kind": "supplier", "item": "sweet_base", "quality": 3, "interval": 120, "price": 40, "cost": 1500 },
-    { "id": "gel_supplier",   "size": [1, 1], "rotatable": true, "kind": "supplier", "item": "gel_base",   "quality": 3, "interval": 240, "price": 60, "cost": 1500 },
+    { "id": "sweet_supplier", "size": [1, 1], "rotatable": true, "kind": "supplier", "item": "sweet_base", "quality": 3, "interval": 120, "price": 40, "cost": 1500, "unlock": "gummy_line" },
+    { "id": "gel_supplier",   "size": [1, 1], "rotatable": true, "kind": "supplier", "item": "gel_base",   "quality": 3, "interval": 240, "price": 60, "cost": 1500, "unlock": "gummy_line" },
     { "id": "corner_dealer", "size": [2, 2], "rotatable": false, "kind": "dealer", "cost": 1500,
       "market": { "item": "fresh_flower", "basePrices": [120, 180, 260, 360, 500], "dropBp": 100, "recoverBp": 3000, "floorBp": 500 } },
     { "id": "flower_dealer", "size": [2, 2], "rotatable": false, "kind": "dealer", "cost": 4000,
       "market": { "item": "flower_bag", "basePrices": [1500, 2400, 3400, 4500, 6500], "dropBp": 100, "recoverBp": 3000, "floorBp": 500 } },
-    { "id": "gummy_dealer", "size": [2, 2], "rotatable": false, "kind": "dealer", "cost": 5000,
+    { "id": "gummy_dealer", "size": [2, 2], "rotatable": false, "kind": "dealer", "cost": 5000, "unlock": "gummy_line",
       "market": { "item": "gummy_pack", "basePrices": [500, 700, 950, 1300, 1800], "dropBp": 120, "recoverBp": 3000, "floorBp": 500 } }
   ],
   "recipes": [
@@ -61,20 +64,20 @@
       "outputs": [ { "item": "flower_bag", "count": 1 } ],
       "ticks": 240 },
 
-    { "id": "grind_flower", "machine": "grinder",
+    { "id": "grind_flower", "unlock": "gummy_line", "machine": "grinder",
       "inputs":  [ { "item": "dried_flower", "count": 1 } ],
       "outputs": [ { "item": "ground_flower", "count": 2 } ],
       "qualityShift": -1,
       "ticks": 180 },
-    { "id": "mix_gummies", "machine": "mixer",
+    { "id": "mix_gummies", "unlock": "gummy_line", "machine": "mixer",
       "inputs":  [ { "item": "ground_flower", "count": 1 }, { "item": "sweet_base", "count": 2 }, { "item": "gel_base", "count": 1 } ],
       "outputs": [ { "item": "gummy_mix", "count": 4 } ],
       "ticks": 480 },
-    { "id": "mold_gummies", "machine": "mold_line",
+    { "id": "mold_gummies", "unlock": "gummy_line", "machine": "mold_line",
       "inputs":  [ { "item": "gummy_mix", "count": 4 } ],
       "outputs": [ { "item": "gummies", "count": 4 } ],
       "ticks": 360 },
-    { "id": "pack_gummies", "machine": "packager",
+    { "id": "pack_gummies", "unlock": "gummy_line", "machine": "packager",
       "inputs":  [ { "item": "gummies", "count": 4 } ],
       "outputs": [ { "item": "gummy_pack", "count": 1 } ],
       "ticks": 240 }

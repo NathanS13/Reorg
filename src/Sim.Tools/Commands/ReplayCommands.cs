@@ -31,7 +31,7 @@ internal static class ReplayCommands
             Console.WriteLine($"WARNING: recorded with different game data (replay {h.ContentHash:X16}, loaded {content.Hash:X16}); the result is not meaningful.");
 
         var clock = Stopwatch.StartNew();
-        ReplayResult r = ReplayRunner.Run(replay, content.Buildings, content.Recipes, out World _, stop);
+        ReplayResult r = ReplayRunner.Run(replay, content.Buildings, content.Recipes, out World _, stop, content.Unlocks);
         clock.Stop();
 
         uint ran = r.EndTick - r.StartTick;

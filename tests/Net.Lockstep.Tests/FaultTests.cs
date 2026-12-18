@@ -152,7 +152,7 @@ public class FaultTests
         using var s = new SimulatedSession(NetKit.Options(o => o.MaxLagTicks = 150));
         var a = s.AddClient("a", NetKit.Bot(1));
         // A second player that joins and then never runs a tick or sends a hash.
-        using var frozen = new LockstepClient(s.ConnectRaw(), NetKit.Content.Buildings, NetKit.Content.Recipes, NetKit.Content.Hash, "frozen");
+        using var frozen = new LockstepClient(s.ConnectRaw(), NetKit.Content.Buildings, NetKit.Content.Recipes, NetKit.Content.Hash, "frozen", NetKit.Content.Unlocks);
         s.Run(100);
         Assert.Equal(2, s.Server.LiveClientCount);
 

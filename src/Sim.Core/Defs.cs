@@ -112,9 +112,22 @@ public readonly struct BuildingDef
     public readonly int Interval;    // ticks between actions, only meaningful for harvesters, planters and suppliers
     public readonly int Price;       // cents per item, only meaningful for suppliers
     public readonly MarketDef? Market; // only meaningful for dealers
+    public readonly byte Unlock;     // id of the unlock a player must own to place this building, 0 = open to everyone (M2 spec step 2)
 
-    public BuildingDef(ushort id, byte width, byte height, bool rotatable, BuildingKind kind = BuildingKind.Inert, int param = 0, int cost = 0, CropDef crop = default, int interval = 0, int price = 0, MarketDef? market = null)
+    public BuildingDef(ushort id, byte width, byte height, bool rotatable, BuildingKind kind = BuildingKind.Inert, int param = 0, int cost = 0, CropDef crop = default, int interval = 0, int price = 0, MarketDef? market = null, byte unlock = 0)
     {
-        Id = id; Width = width; Height = height; Rotatable = rotatable; Kind = kind; Param = param; Cost = cost; Crop = crop; Interval = interval; Price = price; Market = market;
+        Id = id; Width = width; Height = height; Rotatable = rotatable; Kind = kind; Param = param; Cost = cost; Crop = crop; Interval = interval; Price = price; Market = market; Unlock = unlock;
     }
+}
+
+/// <summary>
+/// Something a player buys once to open up buildings and recipes (M2 spec step 2). Ids are positions in the world's unlock table,
+/// starting at 1 (0 means "no unlock needed"), at most <see cref="World.MaxUnlocks"/>. Owned per account, like money.
+/// </summary>
+public readonly struct UnlockDef
+{
+    public readonly byte Id;
+    public readonly int Cost;   // cents, charged once to the buyer's wallet
+
+    public UnlockDef(byte id, int cost) { Id = id; Cost = cost; }
 }

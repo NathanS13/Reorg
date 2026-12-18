@@ -82,7 +82,7 @@ public class EconomySessionTests
         ReplayData replay = ReplayWriter.Read(p.Recording);
         Assert.True(replay.Complete);
 
-        ReplayResult r = ReplayRunner.Run(replay, NetKit.Content.Buildings, NetKit.Content.Recipes, out World world);
+        ReplayResult r = ReplayRunner.Run(replay, NetKit.Content.Buildings, NetKit.Content.Recipes, out World world, null, NetKit.Content.Unlocks);
         Assert.True(r.Ok, "diverged at tick " + r.MismatchTick + " in " + r.MismatchArea + ": expected " + r.Expected + ", got " + r.Actual);
         Assert.Equal(p.EndTick, r.EndTick);
         Assert.Equal(p.FinalHash, r.FinalHash);
@@ -97,11 +97,11 @@ public class EconomySessionTests
         ReplayData replay = ReplayWriter.Read(p.Recording);
 
         uint mid = 9 * Minute;   // after sales, with plants of several ages in the ground and machines in the middle of batches
-        ReplayRunner.Run(replay, NetKit.Content.Buildings, NetKit.Content.Recipes, out World world, mid);
+        ReplayRunner.Run(replay, NetKit.Content.Buildings, NetKit.Content.Recipes, out World world, mid, NetKit.Content.Unlocks);
         Assert.Equal(mid, world.Tick);
         Assert.True(world.MarketRevenue() > 0);
 
-        World resumed = World.ReadSnapshot(world.SnapshotBytes(), NetKit.Content.Buildings, NetKit.Content.Recipes);
+        World resumed = World.ReadSnapshot(world.SnapshotBytes(), NetKit.Content.Buildings, NetKit.Content.Recipes, NetKit.Content.Unlocks);
         Assert.Equal(world.ComputeHash(), resumed.ComputeHash());
         Assert.Equal(world.MarketRevenue(), resumed.MarketRevenue());
         for (int pl = 0; pl < Avatars.MaxPlayers; pl++) Assert.Equal(world.Balance(pl), resumed.Balance(pl));

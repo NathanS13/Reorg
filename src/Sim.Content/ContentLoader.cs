@@ -23,14 +23,26 @@ public sealed class ContentData
     public string[] ItemNames { get; }      // index = item id (slot 0 empty)
     public string[] BuildingNames { get; }  // index = building id
     public string[] RecipeNames { get; }    // index = recipe id
+    public UnlockDef[] Unlocks { get; }     // index = unlock id (slot 0 is "none"); pass to every World, server and client built from this content
+    public string[] UnlockNames { get; }    // index = unlock id
+    public string[] UnlockTitles { get; }   // display names, index = unlock id
     public ulong Hash { get; }
     /// <summary>Cents each wallet gets when its player first joins. A host setting, not part of <see cref="Hash"/>: the amount travels in
     /// the server's join command, so clients never need to agree on it ahead of time.</summary>
     public int StartingCash { get; }
 
-    internal ContentData(BuildingDef[] buildings, RecipeDef[] recipes, string[] items, string[] buildingNames, string[] recipeNames, ulong hash, int startingCash = 0)
+    internal ContentData(BuildingDef[] buildings, RecipeDef[] recipes, string[] items, string[] buildingNames, string[] recipeNames, ulong hash, int startingCash,
+                         UnlockDef[] unlocks, string[] unlockNames, string[] unlockTitles)
     {
         Buildings = buildings; Recipes = recipes; ItemNames = items; BuildingNames = buildingNames; RecipeNames = recipeNames; Hash = hash; StartingCash = startingCash;
+        Unlocks = unlocks; UnlockNames = unlockNames; UnlockTitles = unlockTitles;
+    }
+
+    public byte UnlockId(string name)
+    {
+        int i = Array.IndexOf(UnlockNames, name);
+        if (i <= 0) throw new ContentException("unknown unlock '" + name + "'");
+        return (byte)i;
     }
 
     public ushort BuildingId(string name)
@@ -47,7 +59,7 @@ public sealed class ContentData
         return (ushort)i;
     }
 
-    public World CreateWorld(int chunksX, int chunksY, ulong seed) => new World(chunksX, chunksY, seed, Buildings, Recipes);
+    public World CreateWorld(int chunksX, int chunksY, ulong seed) => new World(chunksX, chunksY, seed, Buildings, Recipes, Unlocks);
 }
 
 public static class ContentLoader
@@ -87,6 +99,32 @@ public static class ContentLoader
             if (itemNames.Count < 3 || itemNames[Item.Raw] != "raw_material" || itemNames[Item.Product] != "product")
                 throw new ContentException("items must start with raw_material then product");
 
+            // unlocks (optional): buildings and recipes may name one. Ids are positions starting at 1.
+            var unlockNames = new List<string> { "" };
+            var unlockTitles = new List<string> { "" };
+            var unlockDefs = new List<UnlockDef> { default };
+            if (root.TryGetProperty("unlocks", out _))
+            {
+                foreach (JsonElement u in Arr(root, "unlocks"))
+                {
+                    string id = Str(u, "id");
+                    if (unlockNames.Contains(id)) throw new ContentException("duplicate unlock '" + id + "'");
+                    if (unlockNames.Count > World.MaxUnlocks) throw new ContentException("too many unlocks (max " + World.MaxUnlocks + ")");
+                    int ucost = Int(u, "cost", 0, 100_000_000, "unlock '" + id + "'");
+                    unlockNames.Add(id);
+                    unlockTitles.Add(u.TryGetProperty("name", out _) ? Str(u, "name") : id);
+                    unlockDefs.Add(new UnlockDef((byte)unlockDefs.Count, ucost));
+                }
+            }
+            byte UnlockOf(JsonElement el, string where)
+            {
+                if (!el.TryGetProperty("unlock", out _)) return 0;
+                string name = Str(el, "unlock");
+                int ui = unlockNames.IndexOf(name);
+                if (ui <= 0) throw new ContentException(where + ": unknown unlock '" + name + "'");
+                return (byte)ui;
+            }
+
             // building names first (recipes refer to them), then recipes, then the building table with recipe params
             var buildingEls = new List<JsonElement>();
             var buildingNames = new List<string> { "" };
@@ -119,8 +157,9 @@ public static class ContentLoader
                 Stack(r, "outputs", id, itemNames, out int outItem, out int outCount);
                 int ticks = Int(r, "ticks", 1, 30000, "recipe '" + id + "'");
                 int shift = r.TryGetProperty("qualityShift", out _) ? Int(r, "qualityShift", -4, 4, "recipe '" + id + "'") : 0;
+                byte recipeUnlock = UnlockOf(r, "recipe '" + id + "'");
                 recipes.Add(new RecipeDef((ushort)(recipes.Count), (ushort)mid, (byte)inItems[0], (byte)inCounts[0], (byte)outItem, (byte)outCount, (ushort)ticks,
-                                          shift, (byte)inItems[1], (byte)inCounts[1], (byte)inItems[2], (byte)inCounts[2]));
+                                          shift, (byte)inItems[1], (byte)inCounts[1], (byte)inItems[2], (byte)inCounts[2], recipeUnlock));
             }
             if (recipes.Count > 65535) throw new ContentException("too many recipes");
 
@@ -173,6 +212,9 @@ public static class ContentLoader
                     int rid = recipeNames.IndexOf(rname);
                     if (rid <= 0) throw new ContentException("building '" + id + "': unknown recipe '" + rname + "'");
                     param = rid;
+                    byte need = recipes[rid].Unlock;
+                    if (need != 0 && need != UnlockOf(b, "building '" + id + "'"))
+                        throw new ContentException("building '" + id + "': its starting recipe '" + rname + "' needs unlock '" + unlockNames[need] + "', so the building must name the same unlock");
                 }
                 int cost = b.TryGetProperty("cost", out _) ? Int(b, "cost", 0, 100_000_000, "building '" + id + "'") : 0;
                 CropDef crop = default;
@@ -183,23 +225,25 @@ public static class ContentLoader
                     crop = ReadCrop(b, id, itemNames);
                 }
                 else if (b.TryGetProperty("crop", out _)) throw new ContentException("building '" + id + "': only a plot can have a crop");
-                defs[i + 1] = new BuildingDef((ushort)(i + 1), (byte)w, (byte)h, rot, kinds[i + 1], param, cost, crop, interval, price, market);
+                defs[i + 1] = new BuildingDef((ushort)(i + 1), (byte)w, (byte)h, rot, kinds[i + 1], param, cost, crop, interval, price, market, UnlockOf(b, "building '" + id + "'"));
             }
 
             RecipeDef[] recipeArr = recipes.ToArray();
-            ulong hash = HashContent(itemNames, buildingNames, defs, recipeNames, recipeArr);
+            UnlockDef[] unlockArr = unlockDefs.ToArray();
+            ulong hash = HashContent(itemNames, buildingNames, defs, recipeNames, recipeArr, unlockNames, unlockArr);
             int startingCash = 0;
             if (root.TryGetProperty("startingCash", out JsonElement cash))
             {
                 if (cash.ValueKind != JsonValueKind.Number || !cash.TryGetInt32(out startingCash) || startingCash < 0 || startingCash > 100_000_000)
                     throw new ContentException("'startingCash' must be an integer number of cents from 0 to 100000000");
             }
-            return new ContentData(defs, recipeArr, itemNames.ToArray(), buildingNames.ToArray(), recipeNames.ToArray(), hash, startingCash);
+            return new ContentData(defs, recipeArr, itemNames.ToArray(), buildingNames.ToArray(), recipeNames.ToArray(), hash, startingCash,
+                                   unlockArr, unlockNames.ToArray(), unlockTitles.ToArray());
         }
     }
 
     /// <summary>Hash of the parsed data in canonical form: independent of whitespace, comments and key order in the file.</summary>
-    private static ulong HashContent(List<string> items, List<string> buildingNames, BuildingDef[] defs, List<string> recipeNames, RecipeDef[] recipes)
+    private static ulong HashContent(List<string> items, List<string> buildingNames, BuildingDef[] defs, List<string> recipeNames, RecipeDef[] recipes, List<string> unlockNames, UnlockDef[] unlocks)
     {
         var s = new Fnv1a64Sink();
         s.WriteI32(items.Count);
@@ -210,6 +254,7 @@ public static class ContentLoader
             BuildingDef d = defs[i];
             Text(s, buildingNames[i]);
             s.WriteU16(d.Id); s.WriteU8(d.Width); s.WriteU8(d.Height); s.WriteBool(d.Rotatable); s.WriteU8((byte)d.Kind); s.WriteI32(d.Param); s.WriteI32(d.Cost); s.WriteI32(d.Interval); s.WriteI32(d.Price);
+            s.WriteU8(d.Unlock);
             s.WriteBool(d.Market != null);
             if (d.Market != null)
             {
@@ -229,7 +274,10 @@ public static class ContentLoader
             s.WriteU16(r.Id); s.WriteU16(r.Machine); s.WriteU8(r.InputItem); s.WriteU8(r.InputCount);
             s.WriteU8(r.OutputItem); s.WriteU8(r.OutputCount); s.WriteU16(r.Ticks);
             s.WriteI32(r.QualityShift); s.WriteU8(r.Input1Item); s.WriteU8(r.Input1Count); s.WriteU8(r.Input2Item); s.WriteU8(r.Input2Count);
+            s.WriteU8(r.Unlock);
         }
+        s.WriteI32(unlocks.Length);
+        for (int i = 1; i < unlocks.Length; i++) { Text(s, unlockNames[i]); s.WriteU8(unlocks[i].Id); s.WriteI32(unlocks[i].Cost); }
         return s.Hash;
     }
 
