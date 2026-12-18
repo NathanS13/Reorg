@@ -1,7 +1,9 @@
 {
   "startingCash": 25000,
   "unlocks": [
-    { "id": "gummy_line", "name": "Gummy line", "cost": 15000 }
+    { "id": "gummy_line", "name": "Gummy line", "cost": 15000 },
+    { "id": "roll_line",  "name": "Pre-roll line", "cost": 10000 },
+    { "id": "extracts",   "name": "Extracts", "cost": 30000 }
   ],
   "items": [
     { "id": "raw_material" },
@@ -15,7 +17,12 @@
     { "id": "gel_base" },
     { "id": "gummy_mix" },
     { "id": "gummies" },
-    { "id": "gummy_pack" }
+    { "id": "gummy_pack" },
+    { "id": "rolling_paper" },
+    { "id": "pre_roll" },
+    { "id": "solvent" },
+    { "id": "wax" },
+    { "id": "wax_jar" }
   ],
   "buildings": [
     { "id": "belt",      "size": [1, 1], "rotatable": true, "kind": "belt", "cost": 50 },
@@ -44,7 +51,18 @@
     { "id": "gummy_dealer", "size": [2, 2], "rotatable": false, "kind": "dealer", "cost": 5000, "unlock": "gummy_line",
       "market": { "item": "gummy_pack", "basePrices": [500, 700, 950, 1300, 1800], "dropBp": 120, "recoverBp": 3000, "floorBp": 500 } },
     { "id": "flower_front", "size": [2, 2], "rotatable": false, "kind": "front", "cost": 6000, "item": "flower_bag", "retailBp": 15000, "capacity": 3},
-    { "id": "gummy_front", "size": [2, 2], "rotatable": false, "kind": "front", "cost": 7000, "unlock": "gummy_line", "item": "gummy_pack", "retailBp": 15000, "capacity": 6}
+    { "id": "gummy_front", "size": [2, 2], "rotatable": false, "kind": "front", "cost": 7000, "unlock": "gummy_line", "item": "gummy_pack", "retailBp": 15000, "capacity": 6},
+
+    { "id": "roller",         "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "roll_prerolls", "cost": 9000, "unlock": "roll_line" },
+    { "id": "paper_supplier", "size": [1, 1], "rotatable": true, "kind": "supplier", "item": "rolling_paper", "quality": 3, "interval": 90, "price": 15, "cost": 1500, "unlock": "roll_line" },
+    { "id": "preroll_dealer", "size": [2, 2], "rotatable": false, "kind": "dealer", "cost": 5000, "unlock": "roll_line",
+      "market": { "item": "pre_roll", "basePrices": [450, 650, 900, 1200, 1650], "dropBp": 150, "recoverBp": 3000, "floorBp": 500 } },
+
+    { "id": "extractor",       "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "extract_wax", "cost": 20000, "unlock": "extracts" },
+    { "id": "jarrer",          "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "jar_wax", "cost": 8000, "unlock": "extracts" },
+    { "id": "solvent_supplier", "size": [1, 1], "rotatable": true, "kind": "supplier", "item": "solvent", "quality": 3, "interval": 300, "price": 100, "cost": 1500, "unlock": "extracts" },
+    { "id": "wax_dealer", "size": [2, 2], "rotatable": false, "kind": "dealer", "cost": 6000, "unlock": "extracts",
+      "market": { "item": "wax_jar", "basePrices": [900, 1300, 1900, 2600, 3500], "dropBp": 80, "recoverBp": 3000, "floorBp": 500 } }
   ],
   "recipes": [
     { "id": "process_basic", "machine": "processor",
@@ -82,6 +100,20 @@
     { "id": "pack_gummies", "unlock": "gummy_line", "machine": "packager",
       "inputs":  [ { "item": "gummies", "count": 4 } ],
       "outputs": [ { "item": "gummy_pack", "count": 1 } ],
-      "ticks": 240 }
+      "ticks": 240 },
+
+    { "id": "roll_prerolls", "unlock": "roll_line", "machine": "roller",
+      "inputs":  [ { "item": "trimmed_flower", "count": 1 }, { "item": "rolling_paper", "count": 2 } ],
+      "outputs": [ { "item": "pre_roll", "count": 2 } ],
+      "ticks": 200 },
+
+    { "id": "extract_wax", "unlock": "extracts", "machine": "extractor",
+      "inputs":  [ { "item": "ground_flower", "count": 2 }, { "item": "solvent", "count": 1 } ],
+      "outputs": [ { "item": "wax", "count": 1 } ],
+      "ticks": 600 },
+    { "id": "jar_wax", "unlock": "extracts", "machine": "jarrer",
+      "inputs":  [ { "item": "wax", "count": 2 } ],
+      "outputs": [ { "item": "wax_jar", "count": 1 } ],
+      "ticks": 300 }
   ]
 }
