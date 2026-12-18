@@ -89,7 +89,7 @@ public partial class Main
                     Unlocks = new[] { "gummy_line" },
                     Probes = new[] { (23, 25), (27, 35), (GummyPackagerX, GummyPackagerY) },
                     GummyPackagers = new[] { (GummyPackagerX, GummyPackagerY) },
-                    Note = "BLUEPRINTS: Ctrl+C, then hold left click and drag a box around a whole line; letting go copies it and starts paste mode. Move the mouse (blue = places, red = skipped), R turns it, left click builds it. Ctrl+S saves, Ctrl+O loads the next saved file.",
+                    Note = "BLUEPRINTS: Ctrl+C, then hold left click and drag a box around a whole line; letting go copies it and starts paste mode (Ctrl+X cuts instead). Move the mouse (blue = places, red = skipped), R turns it, left click builds it. Ctrl+S saves, Ctrl+O loads the next saved file.",
                     Camera = new Vector2(30 * Tile, 29 * Tile),
                 };
             case Scene.Fronts:

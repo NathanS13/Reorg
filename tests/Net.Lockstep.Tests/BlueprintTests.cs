@@ -91,10 +91,20 @@ public class BlueprintTests
         Assert.Contains(bp.Pieces, p => p.Building == "cannabis_plot" && p.X == 2 && p.Y == 0);
         Assert.Contains(bp.Pieces, p => p.Building == "packager" && p.X == 41 && p.Y == 1 && p.Recipe == "pack_gummies");
 
-        // a rectangle that cuts a building in half does not take it
-        Blueprint cut = Blueprints.Capture(r.W, 0, 8, 10, 11, 13, Names);
-        Assert.DoesNotContain(cut.Pieces, p => p.Building == "cannabis_plot");
-        Assert.Contains(cut.Pieces, p => p.Building == "well");
+        // a rectangle that only reaches a corner of a building still takes the whole building
+        Blueprint corner = Blueprints.Capture(r.W, 0, 8, 10, 11, 13, Names);
+        Assert.Contains(corner.Pieces, p => p.Building == "cannabis_plot");
+        Assert.Contains(corner.Pieces, p => p.Building == "well");
+        Assert.DoesNotContain(corner.Pieces, p => p.Building == "harvester");
+
+        // one that stops short of it does not
+        Blueprint short1 = Blueprints.Capture(r.W, 0, 8, 10, 9, 13, Names);
+        Assert.DoesNotContain(short1.Pieces, p => p.Building == "cannabis_plot");
+        Assert.Contains(short1.Pieces, p => p.Building == "well");
+
+        // the cut list names exactly the buildings the copy took
+        Assert.Equal(bp.Pieces.Count, Blueprints.Touching(r.W, 0, 8, 10, 52, 13).Count);
+        Assert.Equal(corner.Pieces.Count, Blueprints.Touching(r.W, 0, 8, 10, 11, 13).Count);
 
         // the corners can be given in either order
         Assert.Equal(Blueprints.ToJson(bp), Blueprints.ToJson(Blueprints.Capture(r.W, 0, 52, 13, 8, 10, Names, "line")));

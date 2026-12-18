@@ -81,7 +81,8 @@ public static class Blueprints
     public const int MaxPieces = 2000;
 
     /// <summary>
-    /// Copy the player's own buildings whose whole footprint lies inside the rectangle (corners in either order, inclusive).
+    /// Copy the player's own buildings that touch the rectangle at all (corners in either order, inclusive): a building with just one
+    /// corner inside the rectangle is part of the copy.
     /// Positions become relative to the group's top left. Pieces are sorted so the same copy always gives the same blueprint.
     /// </summary>
     public static Blueprint Capture(World w, int player, int xa, int ya, int xb, int yb, BlueprintNames names, string name = "")
@@ -95,7 +96,7 @@ public static class Blueprints
             int rot = w.Entities.RotOf(e);
             World.Footprint(def, rot, out int fw, out int fh);
             int x = w.Entities.XOf(e), y = w.Entities.YOf(e);
-            if (x < x0 || y < y0 || x + fw - 1 > x1 || y + fh - 1 > y1) continue;
+            if (x > x1 || y > y1 || x + fw - 1 < x0 || y + fh - 1 < y0) continue;
             string? recipe = def.Kind == BuildingKind.Processor ? names.RecipeName(w.MachineRecipe(e)) : null;
             found.Add((x, y, new BlueprintPiece { Building = names.BuildingName(def.Id), X = x, Y = y, Rot = rot, Recipe = recipe }));
         }
@@ -107,6 +108,23 @@ public static class Blueprints
         foreach (var f in found) { f.Piece.X -= ox; f.Piece.Y -= oy; bp.Pieces.Add(f.Piece); }
         Sort(bp);
         return bp;
+    }
+
+    /// <summary>The player's own buildings that <see cref="Capture"/> would take for this rectangle, for cutting them out of the world.</summary>
+    public static List<EntityId> Touching(World w, int player, int xa, int ya, int xb, int yb)
+    {
+        int x0 = Math.Min(xa, xb), x1 = Math.Max(xa, xb), y0 = Math.Min(ya, yb), y1 = Math.Max(ya, yb);
+        var ids = new List<EntityId>();
+        for (int e = 0; e < w.Entities.HighWater && ids.Count < MaxPieces; e++)
+        {
+            if (!w.Entities.IsAlive(e) || w.Entities.OwnerOf(e) != player) continue;
+            if (!w.TryGetDef(w.Entities.TypeOf(e), out BuildingDef def)) continue;
+            World.Footprint(def, w.Entities.RotOf(e), out int fw, out int fh);
+            int x = w.Entities.XOf(e), y = w.Entities.YOf(e);
+            if (x > x1 || y > y1 || x + fw - 1 < x0 || y + fh - 1 < y0) continue;
+            ids.Add(w.Entities.IdOf(e));
+        }
+        return ids;
     }
 
     private static void Sort(Blueprint bp)

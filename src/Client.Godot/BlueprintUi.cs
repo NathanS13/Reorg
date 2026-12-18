@@ -10,6 +10,7 @@ namespace Reorg.Client;
 
 // Blueprint controls (M2 step 3). All the rules live in Net.Lockstep/Blueprint.cs; this file only handles keys, the mouse and drawing.
 //
+//   Ctrl+X   the same, but the buildings are removed (refunded) as they are copied, so you can put them down somewhere else
 //   Ctrl+C   then hold left click and drag a rectangle; on release every building of yours fully inside is copied, and paste mode starts
 //   Ctrl+V   paste: a ghost follows the mouse, R turns it, left click builds it, right click or Esc stops
 //   Ctrl+S   save the copy to a file in your user data folder     Ctrl+O   load the next saved blueprint
@@ -19,6 +20,7 @@ public partial class Main
 
     private BlueprintMode _bpMode = BlueprintMode.None;
     private (int X, int Y) _bpCorner;
+    private bool _bpCut;   // Ctrl+X: the drag copies and then removes what it took
     private Blueprint _blueprint;
     private BlueprintNames _bpNames;
     private BlueprintPaster _paster;
@@ -54,9 +56,11 @@ public partial class Main
         switch (key.Keycode)
         {
             case Key.C:
+            case Key.X:
                 if (!CanAct) { Flash("Not connected to a game yet."); return true; }
                 _bpMode = BlueprintMode.SelectFirst;
-                Flash("Copy: hold left click and drag over what you want; letting go copies it. Right click, Q or Esc stops.");
+                _bpCut = key.Keycode == Key.X;
+                Flash((_bpCut ? "Cut" : "Copy") + ": hold left click and drag over what you want (touching a building takes all of it); letting go " + (_bpCut ? "cuts" : "copies") + " it. Right click, Q or Esc stops.");
                 return true;
             case Key.V:
                 if (_blueprint == null || _blueprint.IsEmpty) { Flash("Nothing copied yet. Ctrl+C copies, Ctrl+O loads a saved one."); return true; }
@@ -76,6 +80,7 @@ public partial class Main
     private void CancelBlueprintMode(string message)
     {
         _bpMode = BlueprintMode.None;
+        _bpCut = false;
         if (message.Length > 0) Flash(message);
     }
 
@@ -107,10 +112,17 @@ public partial class Main
             {
                 Blueprint bp = Blueprints.Capture(_world, _client.Slot, _bpCorner.X, _bpCorner.Y, tx, ty, BpNames, "blueprint");
                 _bpMode = BlueprintMode.None;
-                if (bp.IsEmpty) { Flash("None of your buildings are fully inside that rectangle."); break; }
+                if (bp.IsEmpty) { _bpCut = false; Flash("None of your buildings are in that rectangle."); break; }
                 _blueprint = bp;
                 _bpMode = BlueprintMode.Paste;   // straight into paste mode, with the ghost on the mouse
-                Flash("Copied " + bp.Pieces.Count + " buildings. Click to paste, R turns it, Q stops. Ctrl+S saves.");
+                if (_bpCut)
+                {
+                    foreach (EntityId id in Blueprints.Touching(_world, _client.Slot, _bpCorner.X, _bpCorner.Y, tx, ty))
+                        _client.Submit(CommandType.RemoveBuilding, id.Index, id.Generation);
+                    _bpCut = false;
+                    Flash("Cut " + bp.Pieces.Count + " buildings. Click to place them, R turns them, Q stops. (Removing refunds part of the cost; placing charges it again.)");
+                }
+                else Flash("Copied " + bp.Pieces.Count + " buildings. Click to paste, R turns it, Q stops. Ctrl+S saves.");
                 break;
             }
         }
