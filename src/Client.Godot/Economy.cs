@@ -457,6 +457,7 @@ public partial class Main
     private string Hint(World w)
     {
         if (!CanAct) return "";
+        if (_scene != Scene.None && _sceneNote.Length > 0 && Time.GetTicksMsec() / 1000.0 < _sceneNoteUntil) return _sceneNote;
         int me = _client.Slot;
         int plots = 0, wells = 0, sprinklers = 0, planters = 0, harvesters = 0, dealers = 0, dryCells = 0, emptyCells = 0, ripeCells = 0;
         for (int e = 0; e < w.Entities.HighWater; e++)

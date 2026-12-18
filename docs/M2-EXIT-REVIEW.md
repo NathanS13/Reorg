@@ -17,5 +17,16 @@ Added beyond the criteria: pre-roll line (unlock $100) and wax (unlock $300), bo
 
 Known gaps:
 - Blueprint keys and the unlock list in the M panel have been smoke-run (no errors) but not clicked through; I cannot see the Godot window. First thing to try by hand: unlock gummies with U, build a few buildings, Ctrl+C two corners, Ctrl+V and R, click.
-- Pre-roll and wax have chain tests and market checks but no test-scene layout and no bot.
-- Retail fronts have no bot either.
+- Pre-roll, wax and fronts have no bot; each has a test scene instead (below).
+- A front's hourly cap only binds on a bigger factory than the scene has (1 to 2 bags an hour per line). To see it refuse, paste the line a few times with the Blueprints scene tools.
+
+## Test scenes (offline, from the menu or `--scene-...`)
+
+| Flag | Cash | What is there | What to try |
+| --- | --- | --- | --- |
+| `--scene-progression` | $700 | one flower line, nothing unlocked, crops nearly ripe | pick a greyed building, press U, open M for the unlock list; Gummy $150, Pre-roll $100, Extracts $300 (needs gummy) |
+| `--scene-blueprints` | $4,000 | gummy unlocked, a flower line and a gummy line, empty ground right | Ctrl+C two corners round a line, Ctrl+V, R, click; Ctrl+S then Ctrl+O |
+| `--scene-fronts` | $3,000 | flower to dealer, flower to front, gummies to front, crops nearly ripe | compare the three ends; used/capacity label; M shows the shared price |
+| `--scene-extras` | $4,000 | all unlocks, pre-roll line and wax line, crops nearly ripe | watch both dealers; M shows pre-roll and wax jar prices |
+
+Each scene prints what to try in the hint line for 90 seconds. The console also logs buildings, dropped commands (0 in all four), cash and what each dealer or front has sold. Smoke runs: Progression 11 buildings, Blueprints 26, Fronts 37, Extras 25, all with 0 dropped commands; the dealers and fronts started selling in Fronts and Extras.

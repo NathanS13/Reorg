@@ -125,7 +125,7 @@ public partial class Main : Node2D
         box.AddThemeConstantOverride("separation", 8);
         margin.AddChild(box);
 
-        box.AddChild(new Label { Text = "Reorg  -  M1", HorizontalAlignment = HorizontalAlignment.Center });
+        box.AddChild(new Label { Text = "Reorg  -  M2", HorizontalAlignment = HorizontalAlignment.Center });
 
         var offline = new Button { Text = "Play offline (you are the only player)" };
         offline.Pressed += () => StartLocal(Mode.Offline, 0);
@@ -137,6 +137,22 @@ public partial class Main : Node2D
         var grown = new Button { Text = "Test scene: same, crops nearly ripe (offline)" };
         grown.Pressed += () => StartScene(Scene.Grown);
         box.AddChild(grown);
+
+        box.AddChild(new Label { Text = "M2 test scenes (offline)" });
+        var m2Scenes = new (string Text, Scene Scene)[]
+        {
+            ("Progression: nothing unlocked, buy unlocks with U", Scene.Progression),
+            ("Blueprints: two lines built, copy and paste", Scene.Blueprints),
+            ("Fronts: dealer against fronts, hourly capacity", Scene.Fronts),
+            ("Extras: pre-roll line and wax line", Scene.Extras),
+        };
+        foreach (var (text, which) in m2Scenes)
+        {
+            var b = new Button { Text = text };
+            Scene target = which;
+            b.Pressed += () => StartScene(target);
+            box.AddChild(b);
+        }
 
         var hostRow = new HBoxContainer();
         box.AddChild(hostRow);
@@ -175,6 +191,10 @@ public partial class Main : Node2D
             if (a == "--offline") { StartLocal(Mode.Offline, 0); return; }
             if (a == "--scene-mechanics") { StartScene(Scene.Mechanics); return; }
             if (a == "--scene-grown") { StartScene(Scene.Grown); return; }
+            if (a == "--scene-progression") { StartScene(Scene.Progression); return; }
+            if (a == "--scene-blueprints") { StartScene(Scene.Blueprints); return; }
+            if (a == "--scene-fronts") { StartScene(Scene.Fronts); return; }
+            if (a == "--scene-extras") { StartScene(Scene.Extras); return; }
             if (a == "--host") { StartLocal(Mode.Host, i + 1 < args.Length ? ParsePort(args[i + 1]) : 7777); return; }
             if (a == "--join" && i + 1 < args.Length) { _joinAddress.Text = args[i + 1]; StartJoin(args[i + 1]); return; }
         }
@@ -206,7 +226,7 @@ public partial class Main : Node2D
         {
             ChunksX = 2, ChunksY = 2, Seed = 2024,
             Defs = _content.Buildings, Recipes = _content.Recipes, Unlocks = _content.Unlocks, ContentHash = _content.Hash,
-            InputDelay = inputDelay, StartingCash = _sceneCashNext ? SceneCash : _content.StartingCash,
+            InputDelay = inputDelay, StartingCash = _sceneCashNext ? _sceneCash : _content.StartingCash,
             ReplayStream = new FileStream(replayPath, FileMode.Create, System.IO.FileAccess.Write, FileShare.Read),
             Log = text => GD.Print("server: " + text),
             DiagnosticSink = (name, body) =>
@@ -290,6 +310,7 @@ public partial class Main : Node2D
         _demoSent = false;
         _scene = Scene.None;
         _ffTarget = 0;
+        _sceneNote = "";
         _bpMode = BlueprintMode.None;
         _paster = null;
         _pasteReport = null;
