@@ -1,0 +1,47 @@
+# M2 spec: progression and selling
+
+Status: draft for sign-off, 2026-12-17. Replaces `docs/M2-NOTES.md` once agreed.
+
+**Goal.** The factory you already have becomes a game with a reason to keep building: you pay to unlock new product lines, belts cost money so layout matters, you can copy a layout instead of rebuilding it, and you can sell by hand through shops for a better price. Still no enemies; pressure (police first) is M3.
+
+**Decisions made (2026-12-17)**
+- M2 theme: progression and selling. Pressure systems are M3, police first.
+- Unlocks are bought with cash from the player's own wallet, and are per player. (Both were defaults you accepted.)
+- Gummies are the first gated line, as a sample of the system.
+- Belts cost money.
+
+**Scope rule (unchanged).** A feature not in the exit criteria is cut before one that is delayed. Cut order if time runs out: wax, then pre-rolls, then fronts, then blueprint saving to disk (copy and paste in the session stays).
+
+## Build order
+
+1. **Belt cost and re-tune.** Content only: a `cost` on belt (target 50 cents a tile), splitter (200). The FarmBot budgets for belts. Re-run `economy` and `exit-review`; first operating profit must stay within 12 minutes. Change the content hash, re-record the golden replay, update the bench cash.
+2. **Unlock system.**
+   - Content: an `unlocks` list (`id`, `name`, `cost`, and the buildings and recipes it opens). Buildings and recipes may name the unlock they need.
+   - Sim: per-player unlocked set, in the world state, the hash, and the save format. New command `Unlock` (P0 = unlock id) charges the player's account once. `PlaceBuilding` and `ConfigureMachine` reject anything locked for that player.
+   - Server allow-list must be extended to the new command (this is the bug that hid F/G/H in M1; a test must submit every command type through a real client).
+   - First unlock: **Gummy line** (grinder, mixer, mold line, sweet and gel suppliers, gummy dealer, the gummy packager recipe), price to be tuned (target about $150).
+   - Format, replay and protocol versions go to 7.
+3. **Blueprints (client side, no sim change).** Select a rectangle of your own buildings, copy, paste with a ghost that tints for cost and reach. Paste sends ordinary `PlaceBuilding` commands, then `ConfigureMachine` for processors once they exist (the two-step pattern the test scenes already use). Locked or unaffordable pieces are skipped and listed. Saved blueprints are JSON files in the user data folder. The server batch cap is 1,024 commands, which is plenty.
+4. **Fronts and manual selling.** A front is a dealer-like building that buys items you carry or belt in at a retail price (about 1.5 times wholesale) but only up to a per-hour capacity, so it is a premium, low-volume outlet next to the automated dealer. It uses the same district market, so selling there also drops demand. Details are settled at the start of this step.
+5. **Pre-rolls and wax** (content, not code): a roller (trimmed flower plus a paper supplier gives pre-rolls) and an extractor (ground flower plus a solvent supplier gives wax, then jars). Each gets a dealer market with its own prices and `dropBp`.
+6. **Client UI:** locked buildings greyed in the palette with the price, an unlock panel, blueprint tools and a blueprint list.
+7. **Bots and tuning:** the FarmBot learns belt costs, buys the gummy unlock when it can afford it, and runs a second line. Update the economy and market model checks. M2 exit review.
+
+## Exit criteria
+
+1. **M1 still holds, with belt costs:** the 60-minute 3-bot determinism soak plus replay on both OSes, save and load at two split points mid-growth, join at minute 10, and the speed check (20,000 belt items, 1,000 machines, 2,000 plants within 8 ms worst tick).
+2. **Unlock correctness:** a locked building cannot be placed or configured by hand, by a bot, or by a hand-made command; buying twice charges once; an unlock is per player (a second player still sees it locked); an unlock survives save and load and replays identically; every command type is accepted from a real client over the server.
+3. **Economy:** with belt costs, the first chain still earns an operating profit within 12 minutes; the gummy line after unlocking earns more per game day than flower alone and still pays back its unlock within a bounded time; the best simple loop for every product is profitable but bounded (the flood model as in M1, now for each new market).
+4. **Blueprints:** copying and pasting a 40-piece layout reproduces it exactly and works in a joined session; a paste with locked or unaffordable pieces places the rest and reports what it skipped.
+5. **Fronts:** capacity limits are enforced per game hour, the retail price is above wholesale, and flooding a front still drops the shared market price.
+6. **Player test** by someone who has not seen the game: from an empty lot, unlock gummies and use a blueprint within 60 minutes, hints only. (The M1 outside test, empty lot to automated sales in 30 minutes, runs first on the current build.)
+
+## Risks
+
+- Belt cost changes the economy timeline; expect a second tuning pass after the unlock price is set.
+- The per-player unlock set must be in the state hash and the save, or desync and save bugs appear (the same mutation checks as M1 apply: drop it from the hash and from the save, and tests must fail).
+- Blueprint paste across a lagging connection can partly fail; the client must report, not retry silently.
+
+## Out of M2 (M3 and later)
+
+Police, farmers and rival gangs; land and more districts; oils, drinks and breeding; research with timers; shared team unlocks.
