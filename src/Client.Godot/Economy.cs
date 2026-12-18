@@ -34,7 +34,7 @@ public partial class Main
     private bool _showWater, _showMarket = true;
     private readonly HashSet<int> _wet = new();       // tiles a running sprinkler covers; rebuilt every frame (a few sprinklers, cheap)
 
-    private PaletteEntry CurrentTool => _palette.Count == 0 ? null : _palette[_toolIndex];
+    private PaletteEntry CurrentTool => _toolIndex < 0 || _toolIndex >= _palette.Count ? null : _palette[_toolIndex];
     private bool Erasing => CurrentTool != null && CurrentTool.Erase;
 
     private static string Pretty(string id)
@@ -113,7 +113,7 @@ public partial class Main
         flow.AddThemeConstantOverride("v_separation", 4);
         panel.AddChild(flow);
 
-        var group = new ButtonGroup();
+        var group = new ButtonGroup { AllowUnpress = true };
         for (int i = 0; i < _palette.Count; i++)
         {
             int index = i;
@@ -137,8 +137,9 @@ public partial class Main
         // right: the market panel
         _marketPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         layer.AddChild(_marketPanel);
-        _marketPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterRight);
+        _marketPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);   // top, so it never sits on the build menu along the bottom
         _marketPanel.GrowHorizontal = Control.GrowDirection.Begin;
+        _marketPanel.OffsetTop = 70;
         var margin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) margin.AddThemeConstantOverride(side, 8);
         _marketPanel.AddChild(margin);
@@ -150,16 +151,25 @@ public partial class Main
     private void SelectTool(int index)
     {
         if (index < 0 || index >= _palette.Count) return;
+        if (index == _toolIndex && !IsLocked(_palette[index])) { DeselectTool(); return; }   // a second tap turns the tool off
         if (IsLocked(_palette[index]))
         {
             // a locked building cannot be picked: say what it needs, and remember it so U buys it
             _pendingUnlock = _palette[index].Unlock;
             Flash(UnlockOffer(_pendingUnlock));
-            if (_toolIndex < _toolButtons.Count) _toolButtons[_toolIndex].ButtonPressed = true;   // put the highlight back where it was
+            if (_toolIndex >= 0 && _toolIndex < _toolButtons.Count) _toolButtons[_toolIndex].ButtonPressed = true;   // put the highlight back where it was
             return;
         }
         _toolIndex = index;
         if (index < _toolButtons.Count) _toolButtons[index].ButtonPressed = true;
+    }
+
+    /// <summary>No tool: left click does nothing (right click still removes). Any number key or button picks one again.</summary>
+    private void DeselectTool()
+    {
+        if (_toolIndex >= 0 && _toolIndex < _toolButtons.Count) _toolButtons[_toolIndex].ButtonPressed = false;
+        _toolIndex = -1;
+        Flash("Tool off: left click does nothing. Press its key again, or any number, to pick a tool.");
     }
 
     // ---- unlocks (M2 spec step 2) ----------------------------------------------------------------------------

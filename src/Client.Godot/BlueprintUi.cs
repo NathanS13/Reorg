@@ -38,6 +38,12 @@ public partial class Main
     private bool BlueprintKey(InputEventKey key)
     {
         if (key.Keycode == Key.Escape && _bpMode != BlueprintMode.None) { CancelBlueprintMode("Stopped."); return true; }
+        if (key.Keycode == Key.Q && !key.IsCommandOrControlPressed())
+        {
+            if (_bpMode != BlueprintMode.None) CancelBlueprintMode("Stopped.");   // Q leaves copy and paste mode
+            else if (CanAct && CurrentTool != null) DeselectTool();               // and otherwise puts the tool away
+            return true;
+        }
         if (key.Keycode == Key.R && _bpMode == BlueprintMode.Paste && !key.IsCommandOrControlPressed())
         {
             if (_blueprint != null && _world != null) _blueprint = Blueprints.Rotated(_blueprint, _world, BpNames);
@@ -90,7 +96,8 @@ public partial class Main
                 _bpMode = BlueprintMode.None;
                 if (bp.IsEmpty) { Flash("None of your buildings are fully inside that rectangle."); break; }
                 _blueprint = bp;
-                Flash("Copied " + bp.Pieces.Count + " buildings. Ctrl+V pastes, Ctrl+S saves.");
+                _bpMode = BlueprintMode.Paste;   // straight into paste mode, with the ghost on the mouse
+                Flash("Copied " + bp.Pieces.Count + " buildings. Click to paste, R turns it, Q stops. Ctrl+S saves.");
                 break;
             }
             case BlueprintMode.Paste:
@@ -157,7 +164,8 @@ public partial class Main
                 {
                     Blueprint bp = Blueprints.FromJson(File.ReadAllText(files[_bpFileIndex]));
                     _blueprint = bp;
-                    Flash("Loaded " + System.IO.Path.GetFileName(files[_bpFileIndex]) + " (" + bp.Pieces.Count + " buildings). Ctrl+V pastes.");
+                    _bpMode = BlueprintMode.Paste;
+                    Flash("Loaded " + System.IO.Path.GetFileName(files[_bpFileIndex]) + " (" + bp.Pieces.Count + " buildings). Click to paste, R turns it, Q stops.");
                     return;
                 }
                 catch (InvalidDataException) { /* skip a file that is not a blueprint */ }
