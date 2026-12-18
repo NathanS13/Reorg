@@ -40,7 +40,7 @@ internal static class Helpers
             }
             if (t == 0)
             {
-                for (byte p = 0; p < Players; p++) cmds.Add(new Command(0, World.ServerPlayer, ++seq[Avatars.MaxPlayers], CommandType.PlayerJoin, p));
+                for (byte p = 0; p < Players; p++) cmds.Add(new Command(0, World.ServerPlayer, ++seq[Avatars.MaxPlayers], CommandType.PlayerJoin, p, 1_000_000));
             }
             else
             {

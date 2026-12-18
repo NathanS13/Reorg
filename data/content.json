@@ -15,10 +15,10 @@
     { "id": "gummy_pack" }
   ],
   "buildings": [
-    { "id": "belt",      "size": [1, 1], "rotatable": true, "kind": "belt" },
+    { "id": "belt",      "size": [1, 1], "rotatable": true, "kind": "belt", "cost": 50 },
     { "id": "source",    "size": [1, 1], "rotatable": true, "kind": "source", "param": 16 },
     { "id": "sink",      "size": [1, 1], "rotatable": true, "kind": "sink" },
-    { "id": "splitter",  "size": [1, 2], "rotatable": true, "kind": "splitter" },
+    { "id": "splitter",  "size": [1, 2], "rotatable": true, "kind": "splitter", "cost": 200 },
     { "id": "processor", "size": [2, 2], "rotatable": true, "kind": "processor", "recipe": "process_basic" },
     { "id": "cannabis_plot", "size": [4, 4], "rotatable": false, "kind": "plot", "cost": 5000,
       "crop": { "seedCost": 200, "seedHours": 6, "growHours": 36, "yieldMin": 2, "yieldMax": 4, "output": "fresh_flower", "quality": 3, "wiltHours": 8 } },

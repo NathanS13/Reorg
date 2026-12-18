@@ -97,7 +97,7 @@ public class ContentTests
         var c = ContentLoader.LoadFile(ShippedPath);
         var w = c.CreateWorld(1, 1, 7);
         uint seq = 0;
-        w.Step(new[] { new Command(w.Tick, World.ServerPlayer, ++seq, CommandType.PlayerJoin, 0) });
+        w.Step(new[] { new Command(w.Tick, World.ServerPlayer, ++seq, CommandType.PlayerJoin, 0, 100_000) });
         void Put(string name, int x, int y) => w.Step(new[] { Command.Place(w.Tick, 0, ++seq, c.BuildingId(name), x, y, 0) });
         Put("source", 2, 5); Put("processor", 3, 5);
         for (int x = 5; x <= 9; x++) Put("belt", x, 5);
