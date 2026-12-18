@@ -31,7 +31,7 @@ public partial class Main
     private Control _bottom;
     private Label _hover, _hint, _marketLabel;
     private PanelContainer _marketPanel;
-    private bool _showWater, _showMarket = true;
+    private bool _showWater, _showMarket;   // the market panel starts folded up to a one-line reminder
     private readonly HashSet<int> _wet = new();       // tiles a running sprinkler covers; rebuilt every frame (a few sprinklers, cheap)
 
     private PaletteEntry CurrentTool => _toolIndex < 0 || _toolIndex >= _palette.Count ? null : _palette[_toolIndex];
@@ -241,7 +241,7 @@ public partial class Main
     private void ShowEconomyUi(bool playing)
     {
         if (_bottom != null) _bottom.Visible = playing;
-        if (_marketPanel != null) _marketPanel.Visible = playing && _showMarket;
+        if (_marketPanel != null) _marketPanel.Visible = playing;
     }
 
     private ushort ToolType() => CurrentTool != null ? CurrentTool.Type : _belt;
@@ -274,7 +274,6 @@ public partial class Main
             case Key.M: ToggleMapMode(); return true;
             case Key.K:
                 _showMarket = !_showMarket;
-                if (_marketPanel != null) _marketPanel.Visible = _showMarket;
                 return true;
             case Key.F: case Key.G: case Key.H: case Key.C:
                 HandAction(k);
@@ -389,7 +388,7 @@ public partial class Main
             if (_flash.Length > 0 && Time.GetTicksMsec() / 1000.0 < _flashUntil) text = _flash + (text.Length > 0 ? "\n" + text : "");
             _hint.Text = text;
         }
-        if (_marketLabel != null && _showMarket) { _marketLabel.Text = MarketText(world); LayoutMarketPanel(); }
+        if (_marketLabel != null) { _marketLabel.Text = _showMarket ? MarketText(world) : "Press K: market and unlocks"; LayoutMarketPanel(); }
     }
 
     private string MarketText(World w)
