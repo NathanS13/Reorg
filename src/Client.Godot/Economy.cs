@@ -210,6 +210,7 @@ public partial class Main
             return;
         }
         _toolIndex = index;
+        _pendingUnlock = 0;   // U only buys what you last picked while it was locked
         if (index < _toolButtons.Count) _toolButtons[index].ButtonPressed = true;
     }
 
@@ -218,6 +219,7 @@ public partial class Main
     {
         if (_toolIndex >= 0 && _toolIndex < _toolButtons.Count) _toolButtons[_toolIndex].ButtonPressed = false;
         _toolIndex = -1;
+        _pendingUnlock = 0;
         Flash("Tool off: left click does nothing. Press its key again to turn it back on.");
     }
 
@@ -253,17 +255,12 @@ public partial class Main
         return "Locked: " + UnlockTitle(id) + " costs " + Money(u.Cost) + ". Press U to buy it.";
     }
 
-    /// <summary>U: buy the unlock you last tried to use, or the first one you do not have yet.</summary>
+    /// <summary>U: buy the unlock of the locked building you last picked. With nothing picked it does nothing.</summary>
     private void BuyUnlock()
     {
         if (!CanAct || !_client.IsJoined) { Flash("Not connected to a game yet."); return; }
         int id = _pendingUnlock;
-        if (id == 0 || _world.IsUnlocked(_client.Slot, id))
-        {
-            id = 0;
-            for (int i = 1; i <= _world.UnlockCount; i++) if (!_world.IsUnlocked(_client.Slot, i)) { id = i; break; }
-        }
-        if (id == 0) { Flash("You own every unlock."); return; }
+        if (id == 0 || _world.IsUnlocked(_client.Slot, id)) { Flash("Nothing picked to buy. Click a greyed (locked) building first, then press U. K lists the unlocks."); return; }
         _world.TryGetUnlock(id, out var u);
         long have = _world.Balance(_client.Slot);
         if (have < u.Cost) { Flash(UnlockTitle(id) + " costs " + Money(u.Cost) + " and you have " + Money(have) + "."); return; }
