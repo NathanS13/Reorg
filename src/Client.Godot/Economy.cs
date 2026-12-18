@@ -171,6 +171,10 @@ public partial class Main
         AddCheat(column, "+ $200", () => Cheat(World.CheatCash, 20000));
         AddCheat(column, "+ $10,000", () => Cheat(World.CheatCash, 1000000));
         AddCheat(column, "Unlock everything", () => Cheat(World.CheatUnlockAll, 0));
+        AddCheat(column, "Carry 40 flower bags", () => Give("flower_bag"));
+        AddCheat(column, "Carry 40 gummy packs", () => Give("gummy_pack"));
+        AddCheat(column, "Carry 40 pre-rolls", () => Give("pre_roll"));
+        AddCheat(column, "Carry 40 wax jars", () => Give("wax_jar"));
         _speedButton = AddCheat(column, "Speed x1", CycleSpeed);
         _cheatPanel.Visible = false;
     }
@@ -188,6 +192,16 @@ public partial class Main
         if (!CanAct || !_client.IsJoined) { Flash("Not connected to a game yet."); return; }
         _client.Submit(CommandType.Cheat, kind, amount);
         Flash(kind == World.CheatCash ? "Cheat: +" + Money(amount) : "Cheat: everything unlocked");
+    }
+
+    /// <summary>Puts 40 of a product (top grade) on your carry stack. Walk to a dealer or front and press H over it to sell.</summary>
+    private void Give(string item)
+    {
+        if (!CanAct || !_client.IsJoined) { Flash("Not connected to a game yet."); return; }
+        int type = Array.IndexOf(_content.ItemNames, item);
+        if (type <= 0) { Flash("This content has no " + item + "."); return; }
+        _client.Submit(CommandType.Cheat, World.CheatGive, type, Item.MaxQuality, Avatars.MaxCarry);
+        Flash("Cheat: carrying " + Avatars.MaxCarry + " " + Pretty(item) + ". Stand near a dealer or front and press H over it.");
     }
 
     private void CycleSpeed()

@@ -145,6 +145,7 @@ public partial class Main : Node2D
             ("Blueprints: two lines built, copy and paste", Scene.Blueprints),
             ("Fronts: dealer against fronts, hourly capacity", Scene.Fronts),
             ("Extras: pre-roll line and wax line", Scene.Extras),
+            ("Limits: three lines into one front, hourly cap", Scene.Limits),
         };
         foreach (var (text, which) in m2Scenes)
         {
@@ -195,6 +196,7 @@ public partial class Main : Node2D
             if (a == "--scene-blueprints") { StartScene(Scene.Blueprints); return; }
             if (a == "--scene-fronts") { StartScene(Scene.Fronts); return; }
             if (a == "--scene-extras") { StartScene(Scene.Extras); return; }
+            if (a == "--scene-limits") { StartScene(Scene.Limits); return; }
             if (a == "--host") { StartLocal(Mode.Host, i + 1 < args.Length ? ParsePort(args[i + 1]) : 7777); return; }
             if (a == "--join" && i + 1 < args.Length) { _joinAddress.Text = args[i + 1]; StartJoin(args[i + 1]); return; }
         }

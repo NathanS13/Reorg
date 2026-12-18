@@ -16,7 +16,7 @@ public enum CommandType : byte
     Deposit = 8,          // P0 = x, P1 = y of a building. Moves the avatar's carried items into it as far as it takes them.
     Unlock = 9,           // P0 = unlock id. Charges the player's wallet once and opens that unlock's buildings and recipes for the player.
 
-    Cheat = 10,           // P0 = cheat kind (World.CheatCash, World.CheatUnlockAll), P1 = amount. Only a server started with AllowCheats forwards it.
+    Cheat = 10,           // P0 = cheat kind (World.CheatCash, CheatUnlockAll, CheatGive), P1.. = its values. Only a server started with AllowCheats forwards it.
 
     // Server-issued only (Player must be World.ServerPlayer). They keep joins and leaves inside the ordered stream.
     PlayerJoin = 250,     // P0 = slot, P1 = starting cash in cents (granted once per wallet)

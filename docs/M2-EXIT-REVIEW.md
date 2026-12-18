@@ -28,5 +28,6 @@ Known gaps:
 | `--scene-blueprints` | $4,000 | gummy unlocked, a flower line and a gummy line, empty ground right | Ctrl+C, drag a box round a line, release (paste mode starts), R, click; Ctrl+S then Ctrl+O |
 | `--scene-fronts` | $3,000 | flower to dealer, flower to front, gummies to front, crops nearly ripe | compare the three ends; used/capacity label; K shows the shared price |
 | `--scene-extras` | $4,000 | all unlocks, pre-roll line and wax line, crops nearly ripe | watch both dealers; K shows pre-roll and wax jar prices |
+| `--scene-limits` | $3,000 | three flower lines merging into one flower front | a real line makes only a few bags a day, so use F1 `Carry 40 flower bags`, walk to the front and press H over it: it takes 3 an hour and refuses the rest until the next game hour |
 
 Each scene prints what to try in the hint line for 90 seconds. The console also logs buildings, dropped commands (0 in all four), cash and what each dealer or front has sold. Smoke runs: Progression 11 buildings, Blueprints 26, Fronts 37, Extras 25, all with 0 dropped commands; the dealers and fronts started selling in Fronts and Extras.

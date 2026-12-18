@@ -21,9 +21,11 @@ namespace Reorg.Client;
 //   Blueprints:  $4,000, gummy line unlocked, a flower line and a gummy line built, empty ground to the right. Copy and paste.
 //   Fronts:      $3,000, gummy line unlocked, three lines side by side: flower to a dealer, flower to a front, gummies to a front.
 //   Extras:      $4,000, every unlock bought, a pre-roll line and a wax line. Crops nearly ripe in the last three.
+//   Limits:      $3,000, three flower lines merging into one flower front. A real line makes only a few bags a day, so the scene is for
+//                the F1 cheat 'Carry 40 flower bags' (walk up, press H over the front): the hourly cap of 3 fills at once. Crops nearly ripe.
 public partial class Main
 {
-    private enum Scene { None, Mechanics, Grown, Progression, Blueprints, Fronts, Extras }
+    private enum Scene { None, Mechanics, Grown, Progression, Blueprints, Fronts, Extras, Limits }
 
     private Scene _scene = Scene.None;
     private int _sceneStage;
@@ -103,6 +105,15 @@ public partial class Main
                     Ready = "Crops are nearly ripe. Watch the three ends: the fronts show used/capacity and refuse more until the next hour.",
                     Camera = new Vector2(20 * Tile, 26 * Tile),
                 };
+            case Scene.Limits:
+                return new SceneSpec
+                {
+                    Cash = SceneCash, FastForward = true,
+                    Probes = new[] { (LimitFrontX, LimitFrontY), (LimitCollectX, 11), (LimitCollectX, 31), (22, 21) },
+                    Note = "LIMITS: a real line only makes a few bags a day, so use the cheats (F1): 'Carry 40 flower bags', walk up to the flower front in the middle and press H with the mouse over it. It takes 3 and refuses the rest until the next game hour (label shows used/capacity). Press H again each hour, or put a flower dealer next to it to see the overflow sell at the normal price. K shows the shared price.",
+                    Ready = "Crops are nearly ripe. Once the lines start bagging, the front takes 3 an hour and the rest waits on the belts.",
+                    Camera = new Vector2(20 * Tile, 21 * Tile),
+                };
             default:
                 return new SceneSpec
                 {
@@ -162,7 +173,23 @@ public partial class Main
         Put("dryer", x + 7, row);
         Put("trimmer", x + 9, row);
         Put("packager", x + 11, row);
-        Put(end, x + 13, row);
+        if (end.Length > 0) Put(end, x + 13, row);
+    }
+
+    private const int LimitCollectX = 26, LimitFrontX = 26, LimitFrontY = 21;
+
+    /// <summary>Three flower lines (belt rows 11, 21, 31) with no end building; belts carry the bags to one front at (26, 21).</summary>
+    private void LimitsLayout()
+    {
+        foreach (int y in new[] { 10, 20, 30 })
+        {
+            FlowerLine(10, y, "");
+            int row = y + 1;
+            for (int x = 23; x <= 25; x++) Put("belt", x, row, 0);     // the packager's bags run east to the collector
+        }
+        for (int y = 11; y <= 20; y++) Put("belt", LimitCollectX, y, 1);   // the top line turns down into the front
+        for (int y = 31; y >= 23; y--) Put("belt", LimitCollectX, y, 3);   // the bottom line turns up into it
+        Put("flower_front", LimitFrontX, LimitFrontY);                     // the middle line runs straight in from the west
     }
 
     /// <summary>Dryer, grinder, mixer with two suppliers, mold line, packager (switched to gummy packs later), then the end building. Ends at x + 19.</summary>
@@ -231,6 +258,9 @@ public partial class Main
                 FlowerLine(10, 14, "flower_dealer");      // dealer at (23, 15)
                 FlowerLine(10, 24, "flower_front");       // front at (23, 25)
                 GummyLine(10, 34, "gummy_front");         // front at (27, 35)
+                break;
+            case Scene.Limits:
+                LimitsLayout();
                 break;
             default:
                 PrerollLine(10, 14);                      // dealer at (23, 15)
