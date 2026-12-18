@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Reorg.Cli;
 using Reorg.Content;
+using Reorg.Net;
 using Reorg.Sim;
 
 namespace Reorg.Tools.Commands;
@@ -26,6 +27,9 @@ internal static class ExitReviewCommand
         public Check(int number, string name) { Number = number; Name = name; }
     }
 
+    /// <summary>Cents each bot of the recorded soak starts with, enough to buy the gummy unlock and convert the chain inside a 12-minute soak.</summary>
+    private const int SoakCash = 150_000;
+
     private const int EconomyMinutes = 50; // the chain is up at about minute 21; the last six game days must all come after it
 
     public static int Run(Args a)
@@ -44,12 +48,13 @@ internal static class ExitReviewCommand
         var checks = new[]
         {
             new Check(1, "Automated chain: farm bots build plot, water, harvester, processors, packager and dealer from the starting cash and then earn a profit every game day, with no hand-carrying"),
-            new Check(2, $"Determinism: a {minutes}-minute soak with three bots running the full economy has zero hash mismatches, and its recording replays to the identical final hash"),
+            new Check(2, $"Determinism: a {minutes}-minute soak with three bots running the full economy (and buying the gummy unlock) has zero hash mismatches, and its recording replays to the identical final hash"),
             new Check(3, "Save and load: saving mid-growth with the market depressed, then continuing, gives the same hashes as an uninterrupted run, at two split points"),
             new Check(4, $"Join in progress: a player who joins at minute {joinAt} gets the wallets, prices, plants and day clock, and matches every hash afterwards"),
             new Check(5, "Speed: 20,000 belt items, 1,000 machines and 2,000 plants simulate within 8 ms per tick on the worst tick"),
             new Check(6, "Market behaviour: flooding drops the price and it recovers; the best simple selling loop is profitable but bounded"),
             new Check(7, "Regression (M0 criterion 6): four bots, two of them random, placing and removing at once never desync"),
+            new Check(8, "M2 economy: a farm that buys the gummy unlock out-earns flower alone, and the unlock and conversion pay for themselves in bounded time"),
         };
 
         var total = Stopwatch.StartNew();
@@ -68,7 +73,7 @@ internal static class ExitReviewCommand
         // ---- criteria 2 and 4: three farm bots plus a joiner, recorded ----
         Console.WriteLine("[2, 4] soak with three farm bots and a late joiner");
         var recording = new MemoryStream();
-        SoakResult soakA = SoakRunner.Run(content, new SoakSettings { Minutes = minutes, Players = 3, JoinAtMinute = joinAt, Seed = seed, ReplayStream = recording, DiagDir = "diag", FarmBots = 3 });
+        SoakResult soakA = SoakRunner.Run(content, new SoakSettings { Minutes = minutes, Players = 3, JoinAtMinute = joinAt, Seed = seed, ReplayStream = recording, DiagDir = "diag", FarmBots = 3, Gummies = true, StartingCash = SoakCash });
         Console.WriteLine();
 
         // ---- criteria 2 and 3: use the recorded session ----
@@ -83,10 +88,12 @@ internal static class ExitReviewCommand
             CheckSaveLoad(checks[2], replay, content);
         }
         bool economyRan = soakA.Revenue > 0;
-        checks[1].Passed = soakA.Passed && economyRan && replayCheck.Passed;
+        bool unlockSeen = soakA.GummyOwners > 0 || Common.KitFor(content).CanGummy == false;
+        checks[1].Passed = soakA.Passed && economyRan && unlockSeen && replayCheck.Passed;
         checks[1].Detail = soakA.Passed
             ? $"{soakA.Ticks} ticks, {soakA.HashesChecked} hashes compared, no mismatch, the markets paid {Common.Money(soakA.Revenue)}"
-              + (economyRan ? "" : " (NOTHING WAS SOLD: the economy did not run)") + ". Replay: " + replayCheck.Detail
+              + (economyRan ? "" : " (NOTHING WAS SOLD: the economy did not run)")
+              + $", {soakA.GummyOwners} players bought the gummy unlock" + (unlockSeen ? "" : " (NOBODY DID: the unlock state was not exercised)") + ". Replay: " + replayCheck.Detail
             : string.Join("; ", soakA.Failures);
         checks[3].Passed = soakA.Passed && soakA.JoinerHashes > 0 && soakA.RevenueAtJoin > 0;
         checks[3].Detail = soakA.Passed
@@ -109,6 +116,11 @@ internal static class ExitReviewCommand
         CheckMarkets(checks[5], content, eco);
         Console.WriteLine();
 
+        // ---- criterion 8 (M2): the gummy line against flower alone ----
+        Console.WriteLine("[8] gummy line against flower alone");
+        CheckGummyEconomy(checks[7], content, seed);
+        Console.WriteLine();
+
         // ---- criterion 7: four bots, two of them random ----
         Console.WriteLine("[7] soak with four bots, two of them random");
         SoakResult soakB = SoakRunner.Run(content, new SoakSettings { Minutes = minutes, Players = 4, JoinAtMinute = 0, Seed = seed + 1000, DiagDir = "diag", FarmBots = 2 });
@@ -127,7 +139,7 @@ internal static class ExitReviewCommand
             all &= c.Passed;
         }
         Console.WriteLine();
-        Console.WriteLine($"Finished in {total.Elapsed.TotalMinutes:F1} minutes. " + (all ? "All seven checks pass on this machine." : "Not all checks pass."));
+        Console.WriteLine($"Finished in {total.Elapsed.TotalMinutes:F1} minutes. " + (all ? $"All {checks.Length} checks pass on this machine." : "Not all checks pass."));
         Console.WriteLine("Still manual: run the replay on a second machine or operating system and compare the final hash (criterion 2), repeat the mutation check on the new systems, and the playtest (M1 spec criterion 7): a person who has not seen the game goes from an empty lot to automated sales in 30 minutes with only the in-game hints.");
 
         if (reportPath != null)
@@ -229,6 +241,38 @@ internal static class ExitReviewCommand
     }
 
     // ---- criterion 6 ----
+
+    // M2 criterion 3: the same farm with and without the gummy unlock. Both run long enough that the last six game days are steady.
+    private const int GummyEconomyMinutes = 150;
+    private const double MaxPaybackDays = 15;
+
+    private static void CheckGummyEconomy(Check check, ContentData content, ulong seed)
+    {
+        BotKit kit = Common.KitFor(content);
+        if (!kit.CanGummy) { check.Passed = true; check.Detail = "this content has no gummy line to compare"; return; }
+        EconomyResult flower = EconomyRunner.Run(content, new EconomySettings { Minutes = GummyEconomyMinutes, Bots = 1, Seed = seed, Out = TextWriter.Null });
+        EconomyResult gummy = EconomyRunner.Run(content, new EconomySettings { Minutes = GummyEconomyMinutes, Bots = 1, Seed = seed, Gummies = true, Out = TextWriter.Null });
+
+        long Cost(ushort type) => type > 0 && type < content.Buildings.Length ? content.Buildings[type].Cost : 0;
+        long outlay = content.Unlocks[kit.GummyUnlock].Cost
+            + Cost(kit.Grinder) + Cost(kit.Mixer) + Cost(kit.MoldLine) + Cost(kit.SweetSupplier) + Cost(kit.GelSupplier) + Cost(kit.Packager) + Cost(kit.GummyDealer)
+            - Cost(kit.Trimmer) - Cost(kit.Packager) - Cost(kit.FlowerDealer);
+        long gain = gummy.SteadyProfitPerDay - flower.SteadyProfitPerDay;
+        double payback = gain > 0 ? outlay / (double)gain : double.PositiveInfinity;
+
+        var problems = new List<string>();
+        if (!flower.Passed) problems.AddRange(flower.Failures.ConvertAll(f => "flower only: " + f));
+        if (gummy.UnlockTick < 0) problems.Add("the gummy bot never bought the unlock");
+        if (gummy.GummyPaid <= 0) problems.Add("the gummy market never paid anything");
+        if (gain <= 0) problems.Add($"the gummy line earns {Common.Money(gummy.SteadyProfitPerDay)} a day against {Common.Money(flower.SteadyProfitPerDay)} for flower alone: it does not out-earn it");
+        else if (payback > MaxPaybackDays) problems.Add($"the unlock and conversion cost {Common.Money(outlay)} and the gain is {Common.Money(gain)} a day, a payback of {payback:F1} game days (limit {MaxPaybackDays})");
+        foreach (string f in gummy.Failures) if (!problems.Contains(f)) problems.Add("gummy run: " + f);
+
+        string detail = $"flower alone {Common.Money(flower.SteadyProfitPerDay)} a day, with the gummy line {Common.Money(gummy.SteadyProfitPerDay)} a day (unlock bought at {(gummy.UnlockTick < 0 ? "never" : Common.SimTime(gummy.UnlockTick))}); unlock and conversion cost {Common.Money(outlay)} net, paid back in {payback:F1} game days (limit {MaxPaybackDays})";
+        check.Passed = problems.Count == 0;
+        check.Detail = (check.Passed ? "" : string.Join("; ", problems) + ". ") + detail;
+        Console.WriteLine("  " + detail);
+    }
 
     // What it costs to make one unit of an item, in cents: seeds per harvested item for a crop, the price for a supplier's item,
     // otherwise the inputs of the recipe that makes it (ignoring machines and quality shifts).

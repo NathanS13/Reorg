@@ -365,7 +365,7 @@ public partial class Main
 
     private string MarketText(World w)
     {
-        var sb = new StringBuilder("MARKET   (M hides)\n");
+        var sb = new StringBuilder("MARKET AND UNLOCKS   (M hides)\n");
         bool any = false;
         for (int item = 1; item < _content.ItemNames.Length; item++)
         {
@@ -378,6 +378,15 @@ public partial class Main
         }
         if (!any) sb.Append("\nno dealer buys anything here");
         sb.Append("\nEvery sale lowers the price;\nit recovers over the game day.");
+        if (w.UnlockCount > 0 && _client != null && _client.IsJoined)
+        {
+            sb.Append("\n\nUNLOCKS   (U buys the next one,\nor the one you last tried to use)\n");
+            for (int id = 1; id <= w.UnlockCount; id++)
+            {
+                if (!w.TryGetUnlock(id, out var u)) continue;
+                sb.Append('\n').Append(UnlockTitle(id)).Append("   ").Append(w.IsUnlocked(_client.Slot, id) ? "owned" : Money(u.Cost));
+            }
+        }
         return sb.ToString();
     }
 

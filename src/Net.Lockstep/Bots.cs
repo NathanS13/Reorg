@@ -14,11 +14,18 @@ public sealed class BotKit
     public ushort Plot, Well, Sprinkler, Planter, Harvester;
     public ushort Dryer, Trimmer, Packager, CornerDealer, FlowerDealer;
 
+    // the gummy line (M2): the unlock that opens it, its buildings and the packager's gummy recipe
+    public byte GummyUnlock;
+    public ushort Grinder, Mixer, MoldLine, SweetSupplier, GelSupplier, GummyDealer, PackGummies;
+
     /// <summary>Does the content have everything a <see cref="FarmBot"/> needs for its first line (grow, harvest, sell)?</summary>
     public bool CanFarm => Belt != 0 && Plot != 0 && Well != 0 && Sprinkler != 0 && Planter != 0 && Harvester != 0 && CornerDealer != 0;
 
     /// <summary>Can it also upgrade to the dry, trim, bag and sell chain?</summary>
     public bool CanProcess => CanFarm && Dryer != 0 && Trimmer != 0 && Packager != 0 && FlowerDealer != 0;
+
+    /// <summary>Can it also turn that chain into the gummy line (buy the unlock, swap the trimmer and bagging for grinder, mixer, mold line and a gummy dealer)?</summary>
+    public bool CanGummy => CanProcess && GummyUnlock != 0 && Grinder != 0 && Mixer != 0 && MoldLine != 0 && SweetSupplier != 0 && GelSupplier != 0 && GummyDealer != 0 && PackGummies != 0;
 }
 
 /// <summary>Something that plays by submitting commands through a client, once per tick.</summary>

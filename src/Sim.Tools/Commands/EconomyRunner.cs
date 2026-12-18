@@ -16,6 +16,8 @@ internal sealed class EconomySettings
     public int? StartingCash;
     public int Latency = 2, Jitter = 2;
     public ulong Seed = 1;
+    /// <summary>The bots buy the gummy unlock once they can afford it and turn their chain into the gummy line (M2).</summary>
+    public bool Gummies;
     public TextWriter Out = Console.Out;
 }
 
@@ -34,6 +36,8 @@ internal sealed class EconomyResult
     /// <summary>The fresh flower market's lowest demand (basis points) and the highest it reached again after that: a price that fell and came back.</summary>
     public int FlowerMinDemand = 10_000, FlowerRecoveredTo = 10_000;
     public int BagMinDemand = 10_000;
+    /// <summary>With gummy bots: the tick the first bot owned the unlock, and what the gummy market paid in all.</summary>
+    public long UnlockTick = -1, GummyPaid;
 }
 
 /// <summary>
@@ -76,7 +80,7 @@ internal static class EconomyRunner
         var bots = new List<(SimClient Client, FarmBot Bot)>();
         for (int i = 0; i < cfg.Bots; i++)
         {
-            var bot = new FarmBot(cfg.Seed * 1000 + (ulong)i + 1, kit);
+            var bot = new FarmBot(cfg.Seed * 1000 + (ulong)i + 1, kit, cfg.Gummies);
             bots.Add((session.AddClient("farm" + i, bot), bot));
         }
 
@@ -115,6 +119,8 @@ internal static class EconomyRunner
             if (result.FirstSaleTick < 0 && revenue > 0) result.FirstSaleTick = tick;
             if (result.FirstBagTick < 0 && w.MarketPaid(0, bag) > 0) result.FirstBagTick = tick;
             if (result.DoneTick < 0 && allDone) result.DoneTick = tick;
+            if (cfg.Gummies && result.UnlockTick < 0 && kit.GummyUnlock != 0)
+                foreach (var (client, _) in bots) if (client.Client.Slot >= 0 && w.IsUnlocked(client.Client.Slot, kit.GummyUnlock)) result.UnlockTick = tick;
 
             int demand = w.MarketDemand(0, fresh);
             if (demand < result.FlowerMinDemand) { result.FlowerMinDemand = demand; result.FlowerRecoveredTo = demand; }
@@ -145,6 +151,8 @@ internal static class EconomyRunner
         result.Revenue = end.MarketRevenue();
         foreach (var (client, _) in bots) if (client.Client.Slot >= 0) result.Wallets += end.Balance(client.Client.Slot);
         result.Days = profits.Count;
+        int pack = Array.IndexOf(content.ItemNames, "gummy_pack");
+        if (pack > 0) result.GummyPaid = end.MarketPaid(0, pack);
 
         if (session.Server.Halted) result.Failures.Add("the server halted: " + session.Server.HaltReason);
         string? disagreement = session.FindHashDisagreement();
@@ -176,6 +184,7 @@ internal static class EconomyRunner
         else if (result.FlowerRecoveredTo - result.FlowerMinDemand < 500) result.Failures.Add("the fresh flower price fell to " + result.FlowerMinDemand / 100 + "% and did not come back");
 
         output.WriteLine($"  first sale {Common.SimTime(Math.Max(0, result.FirstSaleTick))}, first operating profit {(result.FirstProfitTick < 0 ? "never" : Common.SimTime(result.FirstProfitTick))}, first bag sold {(result.FirstBagTick < 0 ? "never" : Common.SimTime(result.FirstBagTick))}, all farm bots done {(result.DoneTick < 0 ? "never" : Common.SimTime(result.DoneTick))}");
+        if (cfg.Gummies) output.WriteLine($"  gummy unlock bought {(result.UnlockTick < 0 ? "never" : Common.SimTime(result.UnlockTick))}; the gummy market paid {Common.Money(result.GummyPaid)} in all");
         output.WriteLine($"  steady profit over the last {SteadyDays} game days: {Common.Money(result.SteadyProfitPerDay)} a day");
         output.WriteLine($"  markets paid {Common.Money(result.Revenue)} in all; wallets end at {Common.Money(result.Wallets)}; fresh flower demand fell to {result.FlowerMinDemand / 100}% and came back to {result.FlowerRecoveredTo / 100}%, bag demand fell to {result.BagMinDemand / 100}%");
         return result;

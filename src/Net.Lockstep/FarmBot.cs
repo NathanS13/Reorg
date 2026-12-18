@@ -15,6 +15,10 @@ public enum FarmStage
     Saving,
     /// <summary>Swapping the corner dealer for the chain.</summary>
     Upgrading,
+    /// <summary>The chain stands; a bot told to play the gummy line is saving up for the unlock and the conversion.</summary>
+    SavingGummy,
+    /// <summary>Buying the gummy unlock and swapping the trimmer and bagging for grinder, mixer, mold line and a gummy dealer.</summary>
+    ConvertingGummy,
     /// <summary>Nothing left to build (or the ground was taken and the bot gave up on the upgrade).</summary>
     Done,
 }
@@ -34,7 +38,7 @@ public enum FarmStage
 /// </summary>
 public sealed class FarmBot : IBot
 {
-    private enum Op : byte { Place, Remove }
+    private enum Op : byte { Place, Remove, Unlock, Configure }
 
     private readonly struct Step
     {
@@ -49,6 +53,7 @@ public sealed class FarmBot : IBot
     private const int Cells = World.MaxCells;
 
     private readonly BotKit _kit;
+    private readonly bool _gummies;
     private Pcg32 _rng; // mutable struct: keep this field non-readonly
     private readonly List<Step> _steps = new();
     private int _next, _cooldown, _blocked;
@@ -62,11 +67,13 @@ public sealed class FarmBot : IBot
     public int SiteX => _x;
     public int SiteY => _y;
 
-    public FarmBot(ulong seed, BotKit kit)
+    /// <summary>With <paramref name="gummies"/> the bot, once its chain stands and it can afford it, buys the gummy unlock and turns the chain into the gummy line (M2).</summary>
+    public FarmBot(ulong seed, BotKit kit, bool gummies = false)
     {
         if (!kit.CanFarm) throw new ArgumentException("this content has no farm buildings for a FarmBot to use");
         Seed = seed;
         _kit = kit;
+        _gummies = gummies && kit.CanGummy;
         _rng = Pcg32.Create(seed, 5151);
     }
 
@@ -108,6 +115,23 @@ public sealed class FarmBot : IBot
                 break;
 
             case FarmStage.Upgrading:
+                if (Work(client, w, me))
+                {
+                    Stage = _gummies ? FarmStage.SavingGummy : FarmStage.Done;
+                    _blocked = 0;
+                }
+                break;
+
+            case FarmStage.SavingGummy:
+                if (w.Balance(me) >= GummyCost(w, me) + SeedReserve(w))
+                {
+                    BuildGummy();
+                    Stage = FarmStage.ConvertingGummy;
+                }
+                else _cooldown = 120;
+                break;
+
+            case FarmStage.ConvertingGummy:
                 if (Work(client, w, me)) Stage = FarmStage.Done;
                 break;
 
@@ -127,6 +151,23 @@ public sealed class FarmBot : IBot
         if (_next >= _steps.Count) return true;
 
         Step s = _steps[_next];
+        if (s.Op == Op.Unlock)
+        {
+            if (!w.TryGetUnlock(s.Type, out var unlock)) { GiveUp(); return false; }
+            if (w.Balance(me) < unlock.Cost) { _cooldown = 120; return false; }
+            if (client.Submit(CommandType.Unlock, s.Type)) Submitted++;
+            _cooldown = AfterCommand;
+            return false;
+        }
+        if (s.Op == Op.Configure)
+        {
+            int target = w.EntityAt(s.X, s.Y);
+            if (target < 0) { GiveUp(); return false; }
+            EntityId machine = w.Entities.IdOf(target);
+            if (client.Submit(CommandType.ConfigureMachine, machine.Index, machine.Generation, s.Type, 0)) Submitted++;
+            _cooldown = AfterCommand;
+            return false;
+        }
         if (s.Op == Op.Remove)
         {
             int e = w.EntityAt(s.X, s.Y);
@@ -155,7 +196,7 @@ public sealed class FarmBot : IBot
     private void GiveUp()
     {
         _blocked = 0;
-        if (Stage == FarmStage.Upgrading) { Stage = FarmStage.Done; return; }
+        if (Stage == FarmStage.Upgrading || Stage == FarmStage.ConvertingGummy) { Stage = FarmStage.Done; return; }
         Abandoned++;
         _steps.Clear();
         _next = 0;
@@ -164,7 +205,9 @@ public sealed class FarmBot : IBot
 
     private static bool Satisfied(World w, int me, in Step s)
     {
+        if (s.Op == Op.Unlock) return w.IsUnlocked(me, s.Type);
         int e = w.EntityAt(s.X, s.Y);
+        if (s.Op == Op.Configure) return e >= 0 && w.MachineRecipe(e) == s.Type;
         bool there = e >= 0 && w.Entities.TypeOf(e) == s.Type && w.Entities.XOf(e) == s.X && w.Entities.YOf(e) == s.Y && w.Entities.OwnerOf(e) == me;
         return s.Op == Op.Place ? there : !there;
     }
@@ -194,6 +237,31 @@ public sealed class FarmBot : IBot
         yield return new Step(Op.Place, _kit.FlowerDealer, x + 13, row);
     }
 
+    // The chain is dryer (x+7), trimmer (x+9), packager (x+11), flower dealer (x+13). The gummy line keeps the dryer and runs
+    // grinder (x+9), mixer (x+11, fed from below by the two suppliers), mold line (x+13), packager (x+15, on its gummy recipe), gummy dealer (x+17).
+    private IEnumerable<Step> Gummy(int x, int y)
+    {
+        int row = y + 1;
+        yield return new Step(Op.Remove, _kit.Trimmer, x + 9, row);
+        yield return new Step(Op.Remove, _kit.Packager, x + 11, row);
+        yield return new Step(Op.Remove, _kit.FlowerDealer, x + 13, row);
+        yield return new Step(Op.Unlock, _kit.GummyUnlock, 0, 0);
+        yield return new Step(Op.Place, _kit.Grinder, x + 9, row, 0);
+        yield return new Step(Op.Place, _kit.Mixer, x + 11, row, 0);
+        yield return new Step(Op.Place, _kit.SweetSupplier, x + 11, row + 2, 3);
+        yield return new Step(Op.Place, _kit.GelSupplier, x + 12, row + 2, 3);
+        yield return new Step(Op.Place, _kit.MoldLine, x + 13, row, 0);
+        yield return new Step(Op.Place, _kit.Packager, x + 15, row, 0);
+        yield return new Step(Op.Configure, _kit.PackGummies, x + 15, row);
+        yield return new Step(Op.Place, _kit.GummyDealer, x + 17, row);
+    }
+
+    private void BuildGummy()
+    {
+        _steps.Clear(); _next = 0; _blocked = 0;
+        _steps.AddRange(Gummy(_x, _y));
+    }
+
     private void BuildFirstLine()
     {
         _steps.Clear(); _next = 0; _blocked = 0;
@@ -209,10 +277,11 @@ public sealed class FarmBot : IBot
     /// <summary>Pick a random site where every building of the plan fits right now. False if a few tries found none.</summary>
     private bool ChooseSite(World w)
     {
-        if (w.Width < 20 || w.Height < 8) return false;
+        int reach = _gummies ? 22 : 16;               // tiles the plan needs to the right of the site
+        if (w.Width < reach + 4 || w.Height < 8) return false;
         for (int attempt = 0; attempt < 24; attempt++)
         {
-            int x = 2 + Rand(w.Width - 16), y = Rand(w.Height - 4);
+            int x = 2 + Rand(w.Width - reach), y = Rand(w.Height - 4);
             if (!SiteIsFree(w, x, y)) continue;
             _x = x; _y = y;
             return true;
@@ -227,6 +296,9 @@ public sealed class FarmBot : IBot
         if (_kit.CanProcess)
             foreach (Step s in Upgrade(x, y))
                 if (s.Op == Op.Place && s.Type != _kit.Dryer && !w.CanPlace(s.Type, s.X, s.Y, s.Rot)) return false;   // the dryer takes the corner dealer's tiles
+        if (_gummies)
+            foreach (Step s in Gummy(x, y))
+                if (s.Op == Op.Place && !w.CanPlace(s.Type, s.X, s.Y, s.Rot)) return false;
         return true;
     }
 
@@ -237,6 +309,18 @@ public sealed class FarmBot : IBot
         long cost = 0;
         foreach (Step s in Upgrade(_x, _y))
             if (w.TryGetDef(s.Type, out var def)) cost += s.Op == Op.Place ? def.Cost : -def.Cost;   // removing the corner dealer refunds it
+        return cost;
+    }
+
+    /// <summary>What the conversion takes from the wallet: the unlock and the new buildings, less the refund for the three it removes.</summary>
+    private long GummyCost(World w, int me)
+    {
+        long cost = 0;
+        foreach (Step s in Gummy(_x, _y))
+        {
+            if (s.Op == Op.Unlock) { if (w.TryGetUnlock(s.Type, out var unlock) && !w.IsUnlocked(me, s.Type)) cost += unlock.Cost; }
+            else if (w.TryGetDef(s.Type, out var def)) cost += s.Op == Op.Place ? def.Cost : s.Op == Op.Remove ? -def.Cost : 0;
+        }
         return cost;
     }
 

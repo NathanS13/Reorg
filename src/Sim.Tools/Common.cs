@@ -26,6 +26,10 @@ internal static class Common
             Plot = Find("cannabis_plot"), Well = Find("well"), Sprinkler = Find("sprinkler"), Planter = Find("planter"), Harvester = Find("harvester"),
             Dryer = Find("dryer"), Trimmer = Find("trimmer"), Packager = Find("packager"),
             CornerDealer = Find("corner_dealer"), FlowerDealer = Find("flower_dealer"),
+            GummyUnlock = Array.IndexOf(c.UnlockNames, "gummy_line") is int u && u > 0 ? (byte)u : (byte)0,
+            Grinder = Find("grinder"), Mixer = Find("mixer"), MoldLine = Find("mold_line"),
+            SweetSupplier = Find("sweet_supplier"), GelSupplier = Find("gel_supplier"), GummyDealer = Find("gummy_dealer"),
+            PackGummies = Array.IndexOf(c.RecipeNames, "pack_gummies") is int r && r > 0 ? (ushort)r : (ushort)0,
         };
     }
 

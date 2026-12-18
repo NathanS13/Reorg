@@ -22,6 +22,8 @@ internal sealed class SoakSettings
     public int FarmBots;
     /// <summary>Cents each wallet starts with, or null to use the content file's <c>startingCash</c>.</summary>
     public int? StartingCash;
+    /// <summary>The farm bots buy the gummy unlock and turn their chain into the gummy line (M2), so the soak carries unlock state.</summary>
+    public bool Gummies;
     public int ChunksX = 2, ChunksY = 2;
     public Stream? ReplayStream;
     public string? DiagDir;
@@ -41,6 +43,8 @@ internal sealed class SoakResult
     public double Seconds;
     /// <summary>Cents the markets paid out in all, and the wallets' total at the end.</summary>
     public long Revenue, Wallets;
+    /// <summary>Players who owned the gummy unlock when the soak ended.</summary>
+    public int GummyOwners;
     /// <summary>What the markets had paid, and what the wallets held, at the moment the late joiner arrived (0 when nobody joined).</summary>
     public long RevenueAtJoin, WalletsAtJoin;
     /// <summary>One line per farm bot: its stage, site and how many sites it abandoned.</summary>
@@ -71,7 +75,7 @@ internal static class SoakRunner
         ulong BotSeed(int index) => cfg.Seed * 1000 + (ulong)index + 1;
         bool farmer = kit.CanFarm && cfg.FarmBots > 0;
         // the last FarmBots of the players, and the late joiner, farm; the first ones stay random so the soak keeps its noise
-        IBot MakeBot(int index) => farmer && (index >= cfg.Players - cfg.FarmBots) ? new FarmBot(BotSeed(index), kit) : new BotPlayer(BotSeed(index), kit);
+        IBot MakeBot(int index) => farmer && (index >= cfg.Players - cfg.FarmBots) ? new FarmBot(BotSeed(index), kit, cfg.Gummies) : new BotPlayer(BotSeed(index), kit);
 
         long total = cfg.Minutes * 3600L;
         long joinAt = cfg.JoinAtMinute > 0 ? cfg.JoinAtMinute * 3600L : -1;
@@ -111,6 +115,8 @@ internal static class SoakRunner
             result.ServerTick = session.Server.World.Tick;
             World end = session.Server.World;
             result.Revenue = end.MarketRevenue();
+            if (kit.GummyUnlock != 0)
+                for (int p = 0; p < Avatars.MaxPlayers; p++) if (end.IsUnlocked(p, kit.GummyUnlock)) result.GummyOwners++;
             for (int p = 0; p < Avatars.MaxPlayers; p++) result.Wallets += end.Balance(p);
             foreach (var c in session.Clients)
                 if (c.Bot is FarmBot fb)

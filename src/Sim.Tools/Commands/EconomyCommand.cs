@@ -19,6 +19,7 @@ internal static class EconomyCommand
             Seed = a.GetUlong("seed", 1),
             Latency = a.GetInt("latency", 2, 0, 100),
             Jitter = a.GetInt("jitter", 2, 0, 100),
+            Gummies = a.Has("gummies"),
         };
         if (a.Has("cash")) cfg.StartingCash = a.GetInt("cash", 0, 0, 100_000_000);
         ContentData content = Common.LoadContent(a);
