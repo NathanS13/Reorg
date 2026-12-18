@@ -582,6 +582,7 @@ public partial class Main : Node2D
     private void ActAtMouse()
     {
         if (!CanAct || _bpMode != BlueprintMode.None) return;
+        if (CurrentTool == null) return;   // no tool selected: a left click or drag does nothing (this will be the 'empty hand' state)
         var (tx, ty) = MouseTile();
         if (tx == _lastDragX && ty == _lastDragY) return;
         _lastDragX = tx; _lastDragY = ty;
