@@ -177,6 +177,7 @@ public sealed partial class World
             case CommandType.Harvest: return DoHarvest(c);
             case CommandType.Deposit: return DoDeposit(c);
             case CommandType.Unlock: return DoUnlock(c);
+            case CommandType.Cheat: return DoCheat(c);
             default: return false;
         }
     }

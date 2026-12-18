@@ -226,6 +226,7 @@ public partial class Main : Node2D
         {
             ChunksX = 2, ChunksY = 2, Seed = 2024,
             Defs = _content.Buildings, Recipes = _content.Recipes, Unlocks = _content.Unlocks, ContentHash = _content.Hash,
+            AllowCheats = true,   // testing build: the cheat panel (F1) works
             InputDelay = inputDelay, StartingCash = _sceneCashNext ? _sceneCash : _content.StartingCash,
             ReplayStream = new FileStream(replayPath, FileMode.Create, System.IO.FileAccess.Write, FileShare.Read),
             Log = text => GD.Print("server: " + text),
@@ -311,6 +312,8 @@ public partial class Main : Node2D
         _scene = Scene.None;
         _mapMode = false;
         _followHold = false;
+        _speed = 1;
+        if (_speedButton != null) _speedButton.Text = "Speed x1";
         _ffTarget = 0;
         _sceneNote = "";
         _bpMode = BlueprintMode.None;
@@ -366,6 +369,7 @@ public partial class Main : Node2D
 
         Pan(delta);
         bool running = !(_paused && _mode == Mode.Offline);
+        double simDelta = _mode == Mode.Offline ? delta * _speed : delta;   // the speed cheat only applies to a one-player game
 
         if (_server != null)
         {
@@ -373,14 +377,14 @@ public partial class Main : Node2D
             bool fastForwarding = running && FastForward();
             if (running && !fastForwarding)
             {
-                int due = _serverStep.Advance(delta, 10);
+                int due = _serverStep.Advance(simDelta, 10);
                 for (int i = 0; i < due; i++) _server.Tick();
             }
             _flushTimer += delta;
             if (_flushTimer >= 1) { _flushTimer = 0; _server.FlushReplay(); }
         }
 
-        if (running && !(_server != null && _ffTarget != 0)) _pacer.Advance(_client, delta);
+        if (running && !(_server != null && _ffTarget != 0)) _pacer.Advance(_client, simDelta);
         else _client.Poll();
 
         if (_client.Phase == ClientPhase.Rejected) { ReturnToMenu("The server turned this client away: " + _client.RejectReason); return; }
@@ -501,7 +505,7 @@ public partial class Main : Node2D
         }
         sb.Append($"emitted {world.TotalEmitted}   on belts {world.CountItems()}   delivered {delivered}   dropped cmds {world.DroppedCommands}   machines: working {working} starved {starved} blocked {blocked}\n");
         sb.Append($"tool: {(CurrentTool != null ? CurrentTool.Name : "-")}  rot: {_rot}{(_paused ? "   (paused)" : "")}\n");
-        sb.Append("[1-0 pick a building  X erase  R rotate ghost  T rotate under cursor  C change recipe  Q stop pasting or put the tool away  (a tool's key toggles it on and off)  F plant  G harvest  H sell what you carry  U buy an unlock  Ctrl+C copy  Ctrl+V paste  Ctrl+S save  Ctrl+O load  O water  K market and unlocks  WASD or arrows walk  M map mode  Esc menu]\n");
+        sb.Append("[1-0 pick a building  X erase  R rotate ghost  T rotate under cursor  C change recipe  Q stop pasting or put the tool away  (a tool's key toggles it on and off)  F plant  G harvest  H sell what you carry  U buy an unlock  Ctrl+C copy  Ctrl+V paste  Ctrl+S save  Ctrl+O load  O water  K market and unlocks  F1 cheats  WASD or arrows walk  M map mode  Esc menu]\n");
         sb.Append("[left click/drag place  right click remove  middle drag pans  in map mode WASD pans  wheel zoom" + (_mode == Mode.Offline ? "  space pause" : "") + "]");
         _hud.Text = sb.ToString();
         UpdateEconomyUi(world);

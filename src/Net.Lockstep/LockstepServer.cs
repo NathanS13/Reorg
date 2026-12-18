@@ -30,6 +30,8 @@ public sealed class ServerOptions
     public int DiagnosticTicks = 300;
     /// <summary>Do not advance the world while nobody is connected.</summary>
     public bool PauseWhenEmpty = true;
+    /// <summary>Forward Cheat commands (free cash, free unlocks) from clients. For testing builds only.</summary>
+    public bool AllowCheats;
 
     /// <summary>Where the session replay is written. The server closes it. Null = no recording.</summary>
     public Stream? ReplayStream;
@@ -180,7 +182,7 @@ public sealed class LockstepServer : IDisposable
     {
         if (!cl.Live || Halted) return;
         // Clients may only send player commands. Joins and leaves are server-issued, so they stay inside the ordered stream.
-        bool allowed = m.CommandType >= CommandType.PlaceBuilding && m.CommandType <= CommandType.Unlock;
+        bool allowed = (m.CommandType >= CommandType.PlaceBuilding && m.CommandType <= CommandType.Unlock) || (m.CommandType == CommandType.Cheat && _o.AllowCheats);
         if (!allowed || _incoming.Count >= Protocol.MaxCommandsPerBatch) { RejectedSubmits++; return; }
         _incoming.Add(new Command(0, (byte)cl.Slot, ++cl.NextSeq, m.CommandType, m.P0, m.P1, m.P2, m.P3));
     }

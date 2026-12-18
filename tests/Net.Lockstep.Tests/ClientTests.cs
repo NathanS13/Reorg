@@ -252,7 +252,7 @@ public class UnlockOverTheNetworkTests
 {
     private static (LockstepServer Server, LockstepClient Client, Action<int> Pump) Start()
     {
-        var opts = NetKit.Options(o => o.StartingCash = 100_000);
+        var opts = NetKit.Options(o => { o.StartingCash = 100_000; o.AllowCheats = true; });   // cheats on, so the walk covers every type
         var server = new LockstepServer(opts);
         var listener = new MemoryListener();
         server.AddListener(listener);
@@ -321,5 +321,38 @@ public class UnlockOverTheNetworkTests
             Assert.True(w.EntityAt(5, 5) >= 0);
             Assert.Equal(0, server.RejectedSubmits);
         }
+    }
+}
+
+public class CheatForwardingTests
+{
+    private static (long Cash, uint Rejected) Run(bool allow)
+    {
+        var opts = NetKit.Options(o => { o.StartingCash = 1000; o.AllowCheats = allow; });
+        using var server = new LockstepServer(opts);
+        var listener = new MemoryListener();
+        server.AddListener(listener);
+        using var client = new LockstepClient(listener.Connect(), NetKit.Content.Buildings, NetKit.Content.Recipes, NetKit.Content.Hash, "cheat", NetKit.Content.Unlocks);
+        void Pump(int ticks)
+        {
+            for (int i = 0; i < ticks; i++) { server.Poll(); server.Tick(); client.Poll(); while (client.TryStep(countStall: false)) { } }
+        }
+        Pump(10);
+        Assert.True(client.IsJoined);
+        client.Submit(CommandType.Cheat, World.CheatCash, 20000);
+        Pump(10);
+        return (client.World!.Balance(client.Slot), (uint)server.RejectedSubmits);
+    }
+
+    [Fact]
+    public void A_server_forwards_cheats_only_when_it_is_allowed_to()
+    {
+        var on = Run(true);
+        Assert.Equal(21000, on.Cash);
+        Assert.Equal(0u, on.Rejected);
+
+        var off = Run(false);
+        Assert.Equal(1000, off.Cash);
+        Assert.Equal(1u, off.Rejected);
     }
 }

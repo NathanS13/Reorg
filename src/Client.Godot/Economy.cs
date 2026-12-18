@@ -146,6 +146,54 @@ public partial class Main
         _marketLabel = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
         margin.AddChild(_marketLabel);
         _marketPanel.Visible = false;
+
+        BuildCheatPanel(layer);
+    }
+
+    // ---- cheats (testing) -------------------------------------------------------------------------------------
+
+    private PanelContainer _cheatPanel;
+    private Button _speedButton;
+    private bool _showCheats = true;
+    private double _speed = 1;
+
+    private void BuildCheatPanel(CanvasLayer layer)
+    {
+        _cheatPanel = new PanelContainer();
+        layer.AddChild(_cheatPanel);
+        _cheatPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterLeft);
+        _cheatPanel.GrowVertical = Control.GrowDirection.Both;
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 4);
+        _cheatPanel.AddChild(column);
+        column.AddChild(new Label { Text = "CHEATS (F1 hides)" });
+        AddCheat(column, "+ $200", () => Cheat(World.CheatCash, 20000));
+        AddCheat(column, "+ $10,000", () => Cheat(World.CheatCash, 1000000));
+        AddCheat(column, "Unlock everything", () => Cheat(World.CheatUnlockAll, 0));
+        _speedButton = AddCheat(column, "Speed x1", CycleSpeed);
+        _cheatPanel.Visible = false;
+    }
+
+    private Button AddCheat(Container parent, string text, Action action)
+    {
+        var b = new Button { Text = text, FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(150, 32) };
+        b.Pressed += action;
+        parent.AddChild(b);
+        return b;
+    }
+
+    private void Cheat(int kind, int amount)
+    {
+        if (!CanAct || !_client.IsJoined) { Flash("Not connected to a game yet."); return; }
+        _client.Submit(CommandType.Cheat, kind, amount);
+        Flash(kind == World.CheatCash ? "Cheat: +" + Money(amount) : "Cheat: everything unlocked");
+    }
+
+    private void CycleSpeed()
+    {
+        if (_mode != Mode.Offline) { Flash("Speed only changes in an offline game."); return; }
+        _speed = _speed < 2 ? 4 : (_speed < 8 ? 10 : 1);
+        _speedButton.Text = "Speed x" + _speed;
     }
 
     private void SelectTool(int index)
@@ -242,6 +290,7 @@ public partial class Main
     {
         if (_bottom != null) _bottom.Visible = playing;
         if (_marketPanel != null) _marketPanel.Visible = playing;
+        if (_cheatPanel != null) _cheatPanel.Visible = playing && _showCheats;
     }
 
     private ushort ToolType() => CurrentTool != null ? CurrentTool.Type : _belt;
@@ -272,6 +321,7 @@ public partial class Main
             case Key.U: BuyUnlock(); return true;
             case Key.O: _showWater = !_showWater; return true;
             case Key.M: ToggleMapMode(); return true;
+            case Key.F1: _showCheats = !_showCheats; if (_cheatPanel != null) _cheatPanel.Visible = _showCheats; return true;
             case Key.K:
                 _showMarket = !_showMarket;
                 return true;
