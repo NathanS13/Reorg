@@ -359,7 +359,7 @@ internal static class ExitReviewCommand
     private static string BuildReport(Check[] checks, int minutes, bool quick, ContentData content, TimeSpan elapsed)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("# M1 exit review results");
+        sb.AppendLine("# Exit review results");
         sb.AppendLine();
         sb.AppendLine($"- Date (UTC): {DateTime.UtcNow:yyyy-MM-dd HH:mm}");
         sb.AppendLine($"- Machine: {RuntimeInformation.OSDescription}, {Environment.ProcessorCount} logical processors, {RuntimeInformation.FrameworkDescription}");
