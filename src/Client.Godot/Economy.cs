@@ -142,7 +142,7 @@ public partial class Main
         _marketPanel.GrowHorizontal = Control.GrowDirection.Begin;
         _marketPanel.OffsetTop = 70;
         var margin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) margin.AddThemeConstantOverride(side, 8);
+        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) margin.AddThemeConstantOverride(side, 12);
         _marketPanel.AddChild(margin);
         _marketLabel = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
         margin.AddChild(_marketLabel);
@@ -230,14 +230,14 @@ public partial class Main
         float bottom = _bottom != null ? _bottom.GetGlobalRect().Position.Y - 8 : GetViewportRect().Size.Y - 120;
         _marketPanel.OffsetTop = top;
         float room = Math.Max(60, bottom - top);
-        int size = 16;
+        int size = _showMarket ? 21 : 18;   // as big as fits; the folded reminder a bit smaller
         _marketLabel.AddThemeFontSizeOverride("font_size", size);
-        float need = _marketLabel.GetCombinedMinimumSize().Y + 16;
+        float need = _marketLabel.GetCombinedMinimumSize().Y + 24;
         while (need > room && size > 9)
         {
             size--;
             _marketLabel.AddThemeFontSizeOverride("font_size", size);
-            need = _marketLabel.GetCombinedMinimumSize().Y + 16;
+            need = _marketLabel.GetCombinedMinimumSize().Y + 24;
         }
     }
 
