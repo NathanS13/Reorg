@@ -15,6 +15,7 @@ public enum BuildingKind : byte
     Harvester = 9, // 1x1, rotation = output direction, Param = reach radius in tiles, Interval = ticks per cell (see FarmMachines.cs)
     Planter = 10,  // 1x1, not rotatable, Param = reach radius in tiles, Interval = ticks per cell (see FarmMachines.cs)
     Dealer = 12,   // not rotatable, Market = what it buys and the demand curve (see Market.cs). Takes that item from any belt, hand or machine and pays its owner.
+    Front = 13,    // not rotatable, Param = the item type it buys (some dealer must buy it, that is its market), RetailBp = price multiplier, Capacity = items it takes per game hour (see Market.cs)
     Supplier = 11, // 1x1, rotation = output direction, Param = the item it sells (type | grade << 8), Interval = ticks per item, Price = cents per item, paid by its owner (see Supply.cs)
 }
 
@@ -113,10 +114,12 @@ public readonly struct BuildingDef
     public readonly int Price;       // cents per item, only meaningful for suppliers
     public readonly MarketDef? Market; // only meaningful for dealers
     public readonly byte Unlock;     // id of the unlock a player must own to place this building, 0 = open to everyone (M2 spec step 2)
+    public readonly int RetailBp;    // only meaningful for fronts: price as basis points of the wholesale price (15000 = 1.5 times)
+    public readonly int Capacity;    // only meaningful for fronts: items taken per game hour
 
-    public BuildingDef(ushort id, byte width, byte height, bool rotatable, BuildingKind kind = BuildingKind.Inert, int param = 0, int cost = 0, CropDef crop = default, int interval = 0, int price = 0, MarketDef? market = null, byte unlock = 0)
+    public BuildingDef(ushort id, byte width, byte height, bool rotatable, BuildingKind kind = BuildingKind.Inert, int param = 0, int cost = 0, CropDef crop = default, int interval = 0, int price = 0, MarketDef? market = null, byte unlock = 0, int retailBp = 0, int capacity = 0)
     {
-        Id = id; Width = width; Height = height; Rotatable = rotatable; Kind = kind; Param = param; Cost = cost; Crop = crop; Interval = interval; Price = price; Market = market; Unlock = unlock;
+        Id = id; Width = width; Height = height; Rotatable = rotatable; Kind = kind; Param = param; Cost = cost; Crop = crop; Interval = interval; Price = price; Market = market; Unlock = unlock; RetailBp = retailBp; Capacity = capacity;
     }
 }
 

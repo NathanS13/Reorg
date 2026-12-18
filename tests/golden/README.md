@@ -26,3 +26,4 @@ A version bump makes the old file unreadable on purpose ("unsupported replay ver
 After recording, CI replays it on Linux and Windows, which is the cross-platform check.
 | M2 step 1 | Belts cost 50 cents a tile and splitters 200 (content change, new content hash FCBD6D23694A918E), same 12-minute session recipe, re-recorded from `exit-review --quick`. No format change | 22F1A9777D081838 |
 | M2 step 2 | Unlock system: format, replay and protocol versions 7 (per-account unlock masks in the economy state), `unlocks` table in the content (content hash 22BAF609CC574357), gummy line gated. Same 12-minute session recipe, re-recorded | BC94B2EF4714E5E7 |
+| M2 step 4 | Fronts: `front` building kind (retail price multiple, hourly capacity, shares the dealer's market) and two shipped fronts, `flower_front` and `gummy_front` (content hash 74626EFF1A31586F). No state format change. Same recipe, re-recorded | BC94B2EF4714E5E7 |

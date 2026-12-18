@@ -165,6 +165,7 @@ public static class ContentLoader
 
             var defs = new BuildingDef[buildingNames.Count];
             var marketItems = new HashSet<int>();
+            var frontItems = new List<(string Building, int Item)>();
             for (int i = 0; i < buildingEls.Count; i++)
             {
                 JsonElement b = buildingEls[i];
@@ -206,6 +207,20 @@ public static class ContentLoader
                     if (!marketItems.Add(market.Item)) throw new ContentException("building '" + id + "': another dealer already buys '" + itemNames[market.Item] + "'");
                 }
                 else if (b.TryGetProperty("market", out _)) throw new ContentException("building '" + id + "': only a dealer has a market");
+                int retailBp = 0, capacity = 0;
+                if (kinds[i + 1] == BuildingKind.Front)
+                {
+                    string where = "building '" + id + "'";
+                    if (rot) throw new ContentException(where + ": a front must set \"rotatable\": false");
+                    string itemName = Str(b, "item");
+                    int itemId = itemNames.IndexOf(itemName);
+                    if (itemId <= 0) throw new ContentException(where + ": unknown item '" + itemName + "'");
+                    param = itemId;
+                    retailBp = Int(b, "retailBp", MarketDef.One, 10 * MarketDef.One, where);
+                    capacity = Int(b, "capacity", 1, 10_000, where);
+                    frontItems.Add((id, itemId));
+                }
+                else if (b.TryGetProperty("retailBp", out _) || b.TryGetProperty("capacity", out _)) throw new ContentException("building '" + id + "': only a front has retailBp and capacity");
                 if (kinds[i + 1] == BuildingKind.Processor)
                 {
                     string rname = Str(b, "recipe");
@@ -225,8 +240,10 @@ public static class ContentLoader
                     crop = ReadCrop(b, id, itemNames);
                 }
                 else if (b.TryGetProperty("crop", out _)) throw new ContentException("building '" + id + "': only a plot can have a crop");
-                defs[i + 1] = new BuildingDef((ushort)(i + 1), (byte)w, (byte)h, rot, kinds[i + 1], param, cost, crop, interval, price, market, UnlockOf(b, "building '" + id + "'"));
+                defs[i + 1] = new BuildingDef((ushort)(i + 1), (byte)w, (byte)h, rot, kinds[i + 1], param, cost, crop, interval, price, market, UnlockOf(b, "building '" + id + "'"), retailBp, capacity);
             }
+            foreach ((string fb, int fi) in frontItems)
+                if (!marketItems.Contains(fi)) throw new ContentException("building '" + fb + "': no dealer buys '" + itemNames[fi] + "', so a front has no market to share");
 
             RecipeDef[] recipeArr = recipes.ToArray();
             UnlockDef[] unlockArr = unlockDefs.ToArray();
@@ -255,6 +272,7 @@ public static class ContentLoader
             Text(s, buildingNames[i]);
             s.WriteU16(d.Id); s.WriteU8(d.Width); s.WriteU8(d.Height); s.WriteBool(d.Rotatable); s.WriteU8((byte)d.Kind); s.WriteI32(d.Param); s.WriteI32(d.Cost); s.WriteI32(d.Interval); s.WriteI32(d.Price);
             s.WriteU8(d.Unlock);
+            s.WriteI32(d.RetailBp); s.WriteI32(d.Capacity);
             s.WriteBool(d.Market != null);
             if (d.Market != null)
             {
@@ -413,6 +431,7 @@ public static class ContentLoader
             case "planter": return BuildingKind.Planter;
             case "supplier": return BuildingKind.Supplier;
             case "dealer": return BuildingKind.Dealer;
+            case "front": return BuildingKind.Front;
             default: throw new ContentException("building '" + building + "': unknown kind '" + text + "'");
         }
     }

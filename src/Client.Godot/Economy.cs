@@ -58,6 +58,7 @@ public partial class Main
         BuildingKind.Processor => name == "processor" ? 11 : 7,
         BuildingKind.Supplier => 8,
         BuildingKind.Dealer => 9,
+        BuildingKind.Front => 9,
         BuildingKind.Source => 10,
         BuildingKind.Sink => 10,
         _ => 12,
@@ -425,6 +426,9 @@ public partial class Main
             case BuildingKind.Sprinkler:
                 sb.Append("   waters ").Append(def.Param).Append(" tiles around it");
                 break;
+            case BuildingKind.Front:
+                sb.Append("   buys ").Append(ItemName(def.Param)).Append(" at ").Append(def.RetailBp / 100).Append("% of the dealer price, up to ").Append(def.Capacity).Append(" an hour; shares the dealer's market");
+                break;
             case BuildingKind.Supplier:
                 sb.Append("   sells ").Append(ItemName(def.Param)).Append(" at ").Append(Money(def.Price)).Append(" each, one per ").Append(def.Interval / 60.0).Append(" s");
                 break;
@@ -576,6 +580,12 @@ public partial class Main
             case BuildingKind.Supplier:
                 DrawRect(body, new Color(0.35f, 0.3f, 0.5f));
                 DrawArrow(body.GetCenter(), rot, new Color(0.9f, 0.85f, 1f));
+                break;
+            case BuildingKind.Front:
+                DrawRect(body, new Color(0.2f, 0.4f, 0.4f));
+                DrawRect(body, new Color(0.5f, 1f, 0.9f), false, 2);
+                DrawString(ThemeDB.FallbackFont, new Vector2(x * Tile + 6, y * Tile + 24), "$$", HorizontalAlignment.Left, Tile, 20, new Color(0.7f, 1f, 0.95f));
+                DrawString(ThemeDB.FallbackFont, new Vector2(x * Tile + 6, (y + h) * Tile - 8), world.FrontUsed(e) + "/" + def.Capacity, HorizontalAlignment.Left, w * Tile - 8, 12, Colors.White);
                 break;
             case BuildingKind.Dealer:
                 DrawRect(body, new Color(0.45f, 0.35f, 0.1f));

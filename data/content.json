@@ -42,7 +42,9 @@
     { "id": "flower_dealer", "size": [2, 2], "rotatable": false, "kind": "dealer", "cost": 4000,
       "market": { "item": "flower_bag", "basePrices": [1500, 2400, 3400, 4500, 6500], "dropBp": 100, "recoverBp": 3000, "floorBp": 500 } },
     { "id": "gummy_dealer", "size": [2, 2], "rotatable": false, "kind": "dealer", "cost": 5000, "unlock": "gummy_line",
-      "market": { "item": "gummy_pack", "basePrices": [500, 700, 950, 1300, 1800], "dropBp": 120, "recoverBp": 3000, "floorBp": 500 } }
+      "market": { "item": "gummy_pack", "basePrices": [500, 700, 950, 1300, 1800], "dropBp": 120, "recoverBp": 3000, "floorBp": 500 } },
+    { "id": "flower_front", "size": [2, 2], "rotatable": false, "kind": "front", "cost": 6000, "item": "flower_bag", "retailBp": 15000, "capacity": 3},
+    { "id": "gummy_front", "size": [2, 2], "rotatable": false, "kind": "front", "cost": 7000, "unlock": "gummy_line", "item": "gummy_pack", "retailBp": 15000, "capacity": 6}
   ],
   "recipes": [
     { "id": "process_basic", "machine": "processor",

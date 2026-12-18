@@ -45,6 +45,14 @@ public sealed partial class World
             _markets[m.Item] = m;
         }
         for (int i = 0; i < _demand.Length; i++) _demand[i] = MarketDef.One;
+        for (int i = 1; i < _defs.Length; i++)
+        {
+            if (_defs[i].Kind != BuildingKind.Front) continue;
+            BuildingDef f = _defs[i];
+            if (f.Param <= 0 || f.Param >= ItemSlots || _markets[f.Param] == null) throw new ArgumentException("front building " + i + " buys an item no dealer buys");
+            if (f.RetailBp < MarketDef.One || f.RetailBp > 10 * MarketDef.One) throw new ArgumentException("front building " + i + ": the retail price must be 1 to 10 times wholesale");
+            if (f.Capacity < 1 || f.Capacity > 10_000) throw new ArgumentException("front building " + i + ": capacity must be 1 to 10000 items an hour");
+        }
     }
 
     private static int DemandIndex(int district, int item) => district * ItemSlots + item;
@@ -65,10 +73,36 @@ public sealed partial class World
         int owner = Entities.OwnerOf(e);
         if (owner >= Avatars.MaxPlayers) return false;
         if (!commit) return true;
+        Sale(e, m, owner, item, MarketDef.One);
+        return true;
+    }
 
+    /// <summary>
+    /// Offers an item to a front (M2 spec step 4). It buys what the dealer of its item buys, from the same shared demand, at RetailBp of the wholesale price,
+    /// but only Capacity items in each game hour: after that it refuses, so the belt in front backs up until the next hour starts.
+    /// Each sale lowers the shared demand exactly as a dealer's sale does.
+    /// </summary>
+    private bool FrontTake(int e, in BuildingDef def, int item, bool commit)
+    {
+        if (Item.TypeOf(item) != def.Param) return false;
+        MarketDef? m = _markets[def.Param];
+        if (m == null) return false;
+        int owner = Entities.OwnerOf(e);
+        if (owner >= Avatars.MaxPlayers) return false;
+        if (Entities.GetC(e) >= def.Capacity) return false;
+        if (!commit) return true;
+        Sale(e, m, owner, item, def.RetailBp);
+        Entities.SetC(e, Entities.GetC(e) + 1);
+        return true;
+    }
+
+    /// <summary>One sale into the shared market: pay the owner base * demand * retail, lower the demand, and keep the counters.</summary>
+    private void Sale(int e, MarketDef m, int owner, int item, int retailBp)
+    {
         int idx = DemandIndex(0, m.Item);
         int demand = _demand[idx];
         long price = (long)m.BasePrice[TierOf(item)] * demand / MarketDef.One;
+        if (retailBp != MarketDef.One) price = price * retailBp / MarketDef.One;
         Credit(AccountOf(owner), price);
 
         int drop = (int)(((long)demand * m.DropBp + (MarketDef.One - 1)) / MarketDef.One);
@@ -81,7 +115,6 @@ public sealed partial class World
         long sold = (long)Entities.GetA(e) + 1, paid = (long)Entities.GetB(e) + price;
         Entities.SetA(e, sold > int.MaxValue ? int.MaxValue : (int)sold);
         Entities.SetB(e, paid > int.MaxValue ? int.MaxValue : (int)paid);
-        return true;
     }
 
     // ---- recovery ----------------------------------------------------------------------------------------
@@ -90,6 +123,8 @@ public sealed partial class World
     {
         if (!GameClock.IsHourStart(Tick)) return;
         int hour = GameClock.HourOf(Tick);
+        for (int e = 0; e < Entities.HighWater; e++)
+            if (Entities.IsAlive(e) && _defs[Entities.TypeOf(e)].Kind == BuildingKind.Front) Entities.SetC(e, 0);   // a new hour: fronts take items again
         for (int item = 1; item < ItemSlots; item++)
         {
             MarketDef? m = _markets[item];
@@ -135,6 +170,17 @@ public sealed partial class World
     /// <summary>Items and cents one dealer has taken and paid (stop at the int limit).</summary>
     public int DealerSold(int entity) => Entities.GetA(entity);
     public int DealerPaid(int entity) => Entities.GetB(entity);
+
+    /// <summary>Items a front has taken in the current game hour (it refuses more once this reaches its capacity).</summary>
+    public int FrontUsed(int entity) => Entities.GetC(entity);
+
+    /// <summary>Cents a front would pay right now for one item (type and grade in the item int). 0 when the item is not what it buys.</summary>
+    public int FrontPrice(int entity, int item)
+    {
+        BuildingDef def = _defs[Entities.TypeOf(entity)];
+        if (def.Kind != BuildingKind.Front || Item.TypeOf(item) != def.Param) return 0;
+        return (int)((long)MarketPrice(0, item) * def.RetailBp / MarketDef.One);
+    }
 
     // ---- save, load and hash -----------------------------------------------------------------------------
 

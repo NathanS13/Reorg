@@ -218,6 +218,8 @@ public sealed partial class World
                 return ProcessorTake(e, item, commit);
             case BuildingKind.Dealer:
                 return DealerTake(e, def, item, commit);
+            case BuildingKind.Front:
+                return FrontTake(e, def, item, commit);
             default:
                 return false;
         }
