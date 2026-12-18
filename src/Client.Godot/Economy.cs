@@ -350,6 +350,7 @@ public partial class Main
     {
         RefreshWet(world);
         RefreshLocks();
+        UpdateBlueprints();
         if (_hover != null) _hover.Text = HoverText(world);
         if (_hint != null)
         {
@@ -631,6 +632,7 @@ public partial class Main
 
     private void DrawGhost(World world)
     {
+        if (DrawBlueprintOverlay(world)) return;
         PaletteEntry tool = CurrentTool;
         if (tool == null || tool.Erase) return;
         var (mx, my) = MouseTile();

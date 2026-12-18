@@ -290,6 +290,9 @@ public partial class Main : Node2D
         _demoSent = false;
         _scene = Scene.None;
         _ffTarget = 0;
+        _bpMode = BlueprintMode.None;
+        _paster = null;
+        _pasteReport = null;
         _sentDx = _sentDy = 0;
         _desyncReportPath = null;
         _lastStallCount = 0;
@@ -450,7 +453,7 @@ public partial class Main : Node2D
         }
         sb.Append($"emitted {world.TotalEmitted}   on belts {world.CountItems()}   delivered {delivered}   dropped cmds {world.DroppedCommands}   machines: working {working} starved {starved} blocked {blocked}\n");
         sb.Append($"tool: {(CurrentTool != null ? CurrentTool.Name : "-")}  rot: {_rot}{(_paused ? "   (paused)" : "")}\n");
-        sb.Append("[1-0 pick a building  X erase  R rotate ghost  T rotate under cursor  C change recipe  F plant  G harvest  H sell what you carry  U buy an unlock  O water  M market  arrows move avatar  Esc menu]\n");
+        sb.Append("[1-0 pick a building  X erase  R rotate ghost  T rotate under cursor  C change recipe  F plant  G harvest  H sell what you carry  U buy an unlock  Ctrl+C copy  Ctrl+V paste  Ctrl+S save  Ctrl+O load  O water  M market  arrows move avatar  Esc menu]\n");
         sb.Append("[left click/drag place  right click remove  middle drag or WASD pan  wheel zoom" + (_mode == Mode.Offline ? "  space pause" : "") + "]");
         _hud.Text = sb.ToString();
         UpdateEconomyUi(world);
@@ -473,6 +476,7 @@ public partial class Main : Node2D
 
         if (@event is InputEventKey key && key.Pressed && !key.Echo)
         {
+            if (BlueprintKey(key)) return;
             if (EconomyKey(key.Keycode)) return;
             switch (key.Keycode)
             {
@@ -498,10 +502,15 @@ public partial class Main : Node2D
             else if (mb.ButtonIndex == MouseButton.WheelDown && mb.Pressed) Zoom(1f / 1.1f);
             else if (mb.ButtonIndex == MouseButton.Left)
             {
-                if (mb.Pressed) { _lastDragX = int.MinValue; ActAtMouse(); }
+                if (_bpMode != BlueprintMode.None) { if (mb.Pressed) BlueprintClick(); }
+                else if (mb.Pressed) { _lastDragX = int.MinValue; ActAtMouse(); }
                 else _lastDragX = int.MinValue;
             }
-            else if (mb.ButtonIndex == MouseButton.Right && mb.Pressed) RemoveAtMouse();
+            else if (mb.ButtonIndex == MouseButton.Right && mb.Pressed)
+            {
+                if (_bpMode != BlueprintMode.None) CancelBlueprintMode("Stopped.");
+                else RemoveAtMouse();
+            }
         }
         else if (@event is InputEventMouseMotion mm)
         {
@@ -518,7 +527,7 @@ public partial class Main : Node2D
 
     private void ActAtMouse()
     {
-        if (!CanAct) return;
+        if (!CanAct || _bpMode != BlueprintMode.None) return;
         var (tx, ty) = MouseTile();
         if (tx == _lastDragX && ty == _lastDragY) return;
         _lastDragX = tx; _lastDragY = ty;
